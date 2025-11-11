@@ -1,0 +1,38 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Language strings for the accredible_wallet block.
+ *
+ * @package    block_accredible_wallet
+ * @copyright  Accredible <dev@accredible.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+defined('MOODLE_INTERNAL') || die();
+
+$string['pluginname'] = 'Accredible Wallet';
+$string['accredible_wallet:view'] = 'View Accredible Wallet block';
+$string['no_permission'] = 'You do not have permission to view this content.';
+$string['missingconfig'] = 'Accredible Wallet API key or endpoint missing. Please configure this block or install the Accredible plugin.';
+$string['apikey'] = 'API Key';
+$string['apikey_desc'] = 'API key for wallet access. Leave blank to inherit from mod_accredible plugin if available.';
+$string['endpoint'] = 'API Endpoint';
+$string['endpoint_desc'] = 'API base endpoint URL. Leave blank to inherit from mod_accredible plugin if available.';
+$string['embed'] = 'Embed Mode';
+$string['embed_desc'] = 'If enabled, the wallet will be displayed in an embedded iframe. If disabled, a "View Wallet" button will be shown instead.';
+$string['view_accredible_wallet'] = 'View Accredible Wallet';
+
