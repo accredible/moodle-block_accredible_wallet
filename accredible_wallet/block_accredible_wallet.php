@@ -43,6 +43,20 @@ class block_accredible_wallet extends block_base {
     }
 
     /**
+     * Specialization method called after the instance is loaded.
+     * This is where we can set instance-specific properties like custom title.
+     */
+    public function specialization() {
+        // Load instance config if it exists.
+        if (isset($this->config) && is_object($this->config)) {
+            // Use custom title if set, otherwise keep default.
+            if (!empty($this->config->title)) {
+                $this->title = format_string($this->config->title);
+            }
+        }
+    }
+
+    /**
      * Get the block content.
      *
      * @return stdClass
@@ -106,12 +120,23 @@ class block_accredible_wallet extends block_base {
                 return $this->content;
             }
 
+            // Get instance-specific settings.
+            $iframeheight = 600; // Default height.
+            if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
+                $iframeheight = (int)$this->config->iframeheight;
+            }
+
+            $buttontext = get_string('view_accredible_wallet', 'block_accredible_wallet');
+            if (!empty($this->config->buttontext)) {
+                $buttontext = $this->config->buttontext;
+            }
+
             // Display content based on embed mode.
             if ($embed) {
                 // Display as embedded iframe.
                 $iframe = html_writer::tag('iframe', '', [
                     'src' => $response->link,
-                    'style' => 'width:100%;height:600px;border:none;border-radius:8px;',
+                    'style' => 'width:100%;height:' . $iframeheight . 'px;border:none;border-radius:8px;',
                     'title' => get_string('pluginname', 'block_accredible_wallet'),
                 ]);
                 $this->content->text = html_writer::div($iframe, 'accredible-wallet-iframe-container');
@@ -119,7 +144,7 @@ class block_accredible_wallet extends block_base {
                 // Display as button.
                 $button = html_writer::link(
                     $response->link,
-                    get_string('view_accredible_wallet', 'block_accredible_wallet'),
+                    $buttontext,
                     [
                         'class' => 'btn btn-primary',
                         'target' => '_blank',

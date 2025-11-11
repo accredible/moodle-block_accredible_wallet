@@ -23,8 +23,8 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
    - Requests either an embedded or external link based on configuration
 
 5. **Display**: The wallet is displayed either:
-   - **Embedded**: As an iframe directly in the block (600px height)
-   - **Button**: As a button that opens the wallet in a new tab/window
+   - **Embedded**: As an iframe directly in the block (default 600px height, customizable per instance)
+   - **Button**: As a button that opens the wallet in a new tab/window (with customizable button text)
 
 ## Installation
 
@@ -34,11 +34,24 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 ## Configuration
 
+### Global Configuration
+
 1. Go to **Site administration → Plugins → Blocks → Accredible Wallet**
 2. Configure the following settings:
    - **API Key**: Your Accredible API key
    - **API Endpoint**: The Accredible API base URL
    - **Embed Mode**: Enable to show wallet in iframe, disable for button view
+
+### Instance-Specific Configuration
+
+Each block instance can be customized individually:
+
+1. Add the block to a page
+2. Click the **Configure block** icon (gear icon) on the block
+3. Configure the following per-instance settings:
+   - **Custom block title**: Override the default block title for this instance (leave blank to use default)
+   - **Custom iframe height**: Set a custom height in pixels for the embedded iframe (default: 600px, only applies when embed mode is enabled)
+   - **Custom button text**: Override the default button text (only applies when embed mode is disabled)
 
 ## Permissions
 
@@ -53,6 +66,7 @@ The block respects Moodle's capability system. Users need the `block/accredible_
 ## Features
 
 - Multiple block instances allowed
+- Per-instance customization (title, iframe height, button text)
 - Automatic fallback to `mod_accredible` plugin settings
 - Permission-based access control
 - Embedded or external wallet display options
