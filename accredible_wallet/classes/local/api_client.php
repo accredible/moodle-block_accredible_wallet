@@ -53,11 +53,16 @@ class api_client {
         // Fallback to mod_accredible settings if block settings are empty.
         if (empty($api_key) || empty($api_base)) {
             $modconfig = get_config('mod_accredible');
-            if (empty($api_key) && !empty($modconfig->apikey)) {
-                $api_key = $modconfig->apikey;
+            if (empty($api_key) && !empty($modconfig->accredible_api_key)) {
+                $api_key = $modconfig->accredible_api_key;
             }
-            if (empty($api_base) && !empty($modconfig->endpoint)) {
-                $api_base = $modconfig->endpoint;
+            if (empty($api_base)) {
+                // Determine endpoint based on is_eu setting from mod_accredible.
+                if (!empty($modconfig->is_eu)) {
+                    $api_base = 'https://eu.api.accredible.com/v1';
+                } else {
+                    $api_base = 'https://api.accredible.com/v1';
+                }
             }
         }
         
