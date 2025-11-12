@@ -43,11 +43,29 @@ class api_client {
 
     /**
      * Constructor.
-     *
-     * @param string $api_base API base URL
-     * @param string $api_key API key
+     * Reads API configuration from Moodle config.
      */
-    public function __construct($api_base, $api_key) {
+    public function __construct() {
+        // Get API configuration from block settings.
+        $api_key = get_config('block_accredible_wallet', 'apikey');
+        $api_base = get_config('block_accredible_wallet', 'endpoint');
+        
+        // Fallback to mod_accredible settings if block settings are empty.
+        if (empty($api_key) || empty($api_base)) {
+            $modconfig = get_config('mod_accredible');
+            if (empty($api_key) && !empty($modconfig->apikey)) {
+                $api_key = $modconfig->apikey;
+            }
+            if (empty($api_base) && !empty($modconfig->endpoint)) {
+                $api_base = $modconfig->endpoint;
+            }
+        }
+        
+        // Validate that we have required configuration.
+        if (empty($api_key) || empty($api_base)) {
+            throw new \moodle_exception('missingconfig', 'block_accredible_wallet');
+        }
+        
         $this->api_base = rtrim($api_base, '/');
         $this->api_key = $api_key;
     }

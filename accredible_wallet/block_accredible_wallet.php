@@ -86,32 +86,12 @@ class block_accredible_wallet extends block_base {
             return $this->content;
         }
 
-        // Get API configuration.
-        $api_key = get_config('block_accredible_wallet', 'apikey');
-        $api_base = get_config('block_accredible_wallet', 'endpoint');
+        // Get embed setting.
         $embed = get_config('block_accredible_wallet', 'embed');
-
-        // Fallback to mod_accredible settings if block settings are empty.
-        if (empty($api_key) || empty($api_base)) {
-            $modconfig = get_config('mod_accredible');
-            if (empty($api_key) && !empty($modconfig->apikey)) {
-                $api_key = $modconfig->apikey;
-            }
-            if (empty($api_base) && !empty($modconfig->endpoint)) {
-                $api_base = $modconfig->endpoint;
-            }
-        }
-
-        // Check if we have required configuration.
-        if (empty($api_key) || empty($api_base)) {
-            $this->content->text = get_string('missingconfig', 'block_accredible_wallet');
-            debugging('Accredible Wallet: Missing configuration', DEBUG_NORMAL);
-            return $this->content;
-        }
 
         // Get wallet URL from API.
         try {
-            $client = new \block_accredible_wallet\local\api_client($api_base, $api_key);
+            $client = new \block_accredible_wallet\local\api_client();
             $response = $client->get_wallet_url($USER->email, $embed);
 
             if (empty($response) || empty($response->link)) {
