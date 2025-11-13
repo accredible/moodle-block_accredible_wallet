@@ -46,6 +46,8 @@ class api_client {
      * Reads API configuration from Moodle config.
      */
     public function __construct() {
+        global $CFG;
+
         // Get API configuration from block settings.
         $api_key = get_config('block_accredible_wallet', 'apikey');
         $api_base = get_config('block_accredible_wallet', 'endpoint');
@@ -53,6 +55,12 @@ class api_client {
         // Fallback to mod_accredible settings if block settings are empty.
         if (empty($api_key) || empty($api_base)) {
             $modconfig = get_config('mod_accredible');
+
+            if (!empty($modconfig)) {
+                $modconfig->accredible_api_key = $CFG->accredible_api_key;
+                $modconfig->is_eu = $CFG->is_eu;
+            }
+
             if (empty($api_key) && !empty($modconfig->accredible_api_key)) {
                 $api_key = $modconfig->accredible_api_key;
             }
