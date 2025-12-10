@@ -31,24 +31,17 @@ if ($ADMIN->fulltree) {
     $modconfig = get_config('mod_accredible');
 
     if (!empty($modconfig)) {
-        $modconfig->accredible_api_key = $CFG->accredible_api_key;
-        $modconfig->is_eu = $CFG->is_eu;
+        $modconfig->accredible_api_key = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
+        $modconfig->is_eu = isset($CFG->is_eu) ? $CFG->is_eu : false;
     }
     
     // Determine default API key from mod_accredible if available.
-    $default_apikey = '';
-    if (!empty($modconfig->accredible_api_key)) {
-        $default_apikey = $modconfig->accredible_api_key;
-    }
+    $default_apikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
     
-    // Determine default endpoint from mod_accredible is_eu setting if available.
-    $default_endpoint = 'https://api.example.com';
-    if (!empty($modconfig->is_eu)) {
-        $default_endpoint = 'https://eu.api.accredible.com/v1';
-    } else if (isset($modconfig->is_eu)) {
-        // is_eu is set but false/0, use standard endpoint.
-        $default_endpoint = 'https://api.accredible.com/v1';
-    }
+    // Set default endpoint, use EU endpoint if mod_accredible is_eu is truthy.
+    $default_endpoint = isset($CFG->is_eu) && $CFG->is_eu
+        ? 'https://eu.api.accredible.com/v1'
+        : 'https://api.accredible.com/v1';
 
     $settings->add(new admin_setting_configtext(
         'block_accredible_wallet/apikey',

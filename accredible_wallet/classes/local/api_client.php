@@ -57,20 +57,17 @@ class api_client {
             $modconfig = get_config('mod_accredible');
 
             if (!empty($modconfig)) {
-                $modconfig->accredible_api_key = $CFG->accredible_api_key;
-                $modconfig->is_eu = $CFG->is_eu;
+                $modconfig->accredible_api_key = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
+                $modconfig->is_eu = isset($CFG->is_eu) ? $CFG->is_eu : false;
             }
 
             if (empty($api_key) && !empty($modconfig->accredible_api_key)) {
                 $api_key = $modconfig->accredible_api_key;
             }
             if (empty($api_base)) {
-                // Determine endpoint based on is_eu setting from mod_accredible.
-                if (!empty($modconfig->is_eu)) {
-                    $api_base = 'https://eu.api.accredible.com/v1';
-                } else {
-                    $api_base = 'https://api.accredible.com/v1';
-                }
+                $api_base = isset($modconfig->is_eu) && $modconfig->is_eu
+                    ? 'https://eu.api.accredible.com/v1'
+                    : 'https://api.accredible.com/v1';
             }
         }
         
