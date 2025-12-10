@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once($CFG->dirroot . '/blocks/accredible_wallet/classes/local/api_client.php');
+require_once(__DIR__ . '/classes/local/api_client.php');
 
 /**
  * Accredible Wallet block class.
