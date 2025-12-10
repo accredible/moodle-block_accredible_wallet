@@ -60,9 +60,9 @@ final class api_client_test extends advanced_testcase {
 
         // Use reflection to verify private properties.
         $reflection = new \ReflectionClass($client);
-        $apibaseproperty = $reflection->getProperty('api_base');
+        $apibaseproperty = $reflection->getProperty('apibase');
         $apibaseproperty->setAccessible(true);
-        $apikeyproperty = $reflection->getProperty('api_key');
+        $apikeyproperty = $reflection->getProperty('apikey');
         $apikeyproperty->setAccessible(true);
 
         $this->assertEquals('https://api.accredible.com/v1', $apibaseproperty->getValue($client));
@@ -83,7 +83,7 @@ final class api_client_test extends advanced_testcase {
         $client = new api_client();
 
         $reflection = new \ReflectionClass($client);
-        $apibaseproperty = $reflection->getProperty('api_base');
+        $apibaseproperty = $reflection->getProperty('apibase');
         $apibaseproperty->setAccessible(true);
 
         $this->assertEquals('https://api.accredible.com/v1', $apibaseproperty->getValue($client));
@@ -223,7 +223,6 @@ final class api_client_test extends advanced_testcase {
         $result = $client->get_wallet_url('test@example.com', true);
 
         $this->assertIsObject($result);
-        $this->assertObjectHasProperty('link', $result);
         $this->assertEquals('https://example.com/wallet/sso-link', $result->link);
     }
 
