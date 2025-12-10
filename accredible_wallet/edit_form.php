@@ -55,7 +55,13 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setType('config_iframeheight', PARAM_INT);
         $mform->addHelpButton('config_iframeheight', 'customiframeheight', 'block_accredible_wallet');
         $mform->setDefault('config_iframeheight', 600);
-        $mform->addRule('config_iframeheight', get_string('iframeheightinvalid', 'block_accredible_wallet'), 'numeric', null, 'client');
+        $mform->addRule(
+            'config_iframeheight',
+            get_string('iframeheightinvalid', 'block_accredible_wallet'),
+            'numeric',
+            null,
+            'client',
+        );
 
         // Custom button text.
         $mform->addElement('text', 'config_buttontext', get_string('custombuttontext', 'block_accredible_wallet'));

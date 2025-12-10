@@ -131,7 +131,13 @@ class block_accredible_wallet extends block_base {
                         'rel' => 'noopener noreferrer',
                     ]
                 );
-                $this->content->text = html_writer::div($button, 'accredible-wallet-button-container', ['style' => 'text-align:center;']);
+                $this->content->text = html_writer::div(
+                    $button,
+                    'accredible-wallet-button-container',
+                    [
+                        'style' => 'text-align:center;',
+                    ]
+                );
             }
         } catch (Exception $e) {
             $this->content->text = get_string('missingconfig', 'block_accredible_wallet');
@@ -159,4 +165,3 @@ class block_accredible_wallet extends block_base {
         return true;
     }
 }
-

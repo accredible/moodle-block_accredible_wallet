@@ -22,9 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-namespace block_accredible_wallet\local;
-
-defined('MOODLE_INTERNAL') || die();
+namespace block_accredible_wallet;
 
 use advanced_testcase;
 use block_accredible_wallet\local\api_client;
@@ -36,7 +34,7 @@ use block_accredible_wallet\local\api_client;
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class api_client_test extends advanced_testcase {
+final class api_client_test extends advanced_testcase {
 
     /**
      * Set up before class.
@@ -51,7 +49,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_with_block_config() {
+    public function test_constructor_with_block_config(): void {
         $this->resetAfterTest();
 
         // Set block configuration.
@@ -59,16 +57,16 @@ class api_client_test extends advanced_testcase {
         set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
 
         $client = new api_client();
-        
+
         // Use reflection to verify private properties.
         $reflection = new \ReflectionClass($client);
-        $api_base_property = $reflection->getProperty('api_base');
-        $api_base_property->setAccessible(true);
-        $api_key_property = $reflection->getProperty('api_key');
-        $api_key_property->setAccessible(true);
+        $apibaseproperty = $reflection->getProperty('api_base');
+        $apibaseproperty->setAccessible(true);
+        $apikeyproperty = $reflection->getProperty('api_key');
+        $apikeyproperty->setAccessible(true);
 
-        $this->assertEquals('https://api.accredible.com/v1', $api_base_property->getValue($client));
-        $this->assertEquals('test_api_key_123', $api_key_property->getValue($client));
+        $this->assertEquals('https://api.accredible.com/v1', $apibaseproperty->getValue($client));
+        $this->assertEquals('test_api_key_123', $apikeyproperty->getValue($client));
     }
 
     /**
@@ -76,19 +74,19 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_removes_trailing_slash() {
+    public function test_constructor_removes_trailing_slash(): void {
         $this->resetAfterTest();
 
         set_config('apikey', 'test_api_key_123', 'block_accredible_wallet');
         set_config('endpoint', 'https://api.accredible.com/v1/', 'block_accredible_wallet');
 
         $client = new api_client();
-        
-        $reflection = new \ReflectionClass($client);
-        $api_base_property = $reflection->getProperty('api_base');
-        $api_base_property->setAccessible(true);
 
-        $this->assertEquals('https://api.accredible.com/v1', $api_base_property->getValue($client));
+        $reflection = new \ReflectionClass($client);
+        $apibaseproperty = $reflection->getProperty('api_base');
+        $apibaseproperty->setAccessible(true);
+
+        $this->assertEquals('https://api.accredible.com/v1', $apibaseproperty->getValue($client));
     }
 
     /**
@@ -96,7 +94,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_with_mod_accredible_fallback_non_eu() {
+    public function test_constructor_with_mod_accredible_fallback_non_eu(): void {
         global $CFG;
         $this->resetAfterTest();
 
@@ -109,15 +107,15 @@ class api_client_test extends advanced_testcase {
         $CFG->is_eu = false;
 
         $client = new api_client();
-        
-        $reflection = new \ReflectionClass($client);
-        $api_base_property = $reflection->getProperty('api_base');
-        $api_base_property->setAccessible(true);
-        $api_key_property = $reflection->getProperty('api_key');
-        $api_key_property->setAccessible(true);
 
-        $this->assertEquals('https://api.accredible.com/v1', $api_base_property->getValue($client));
-        $this->assertEquals('mod_api_key_456', $api_key_property->getValue($client));
+        $reflection = new \ReflectionClass($client);
+        $apibaseproperty = $reflection->getProperty('apibase');
+        $apibaseproperty->setAccessible(true);
+        $apikeyproperty = $reflection->getProperty('apikey');
+        $apikeyproperty->setAccessible(true);
+
+        $this->assertEquals('https://api.accredible.com/v1', $apibaseproperty->getValue($client));
+        $this->assertEquals('mod_api_key_456', $apikeyproperty->getValue($client));
     }
 
     /**
@@ -125,7 +123,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_with_mod_accredible_fallback_eu() {
+    public function test_constructor_with_mod_accredible_fallback_eu(): void {
         global $CFG;
         $this->resetAfterTest();
 
@@ -138,15 +136,15 @@ class api_client_test extends advanced_testcase {
         $CFG->is_eu = true;
 
         $client = new api_client();
-        
-        $reflection = new \ReflectionClass($client);
-        $api_base_property = $reflection->getProperty('api_base');
-        $api_base_property->setAccessible(true);
-        $api_key_property = $reflection->getProperty('api_key');
-        $api_key_property->setAccessible(true);
 
-        $this->assertEquals('https://eu.api.accredible.com/v1', $api_base_property->getValue($client));
-        $this->assertEquals('mod_api_key_789', $api_key_property->getValue($client));
+        $reflection = new \ReflectionClass($client);
+        $apibaseproperty = $reflection->getProperty('apibase');
+        $apibaseproperty->setAccessible(true);
+        $apikeyproperty = $reflection->getProperty('apikey');
+        $apikeyproperty->setAccessible(true);
+
+        $this->assertEquals('https://eu.api.accredible.com/v1', $apibaseproperty->getValue($client));
+        $this->assertEquals('mod_api_key_789', $apikeyproperty->getValue($client));
     }
 
     /**
@@ -154,7 +152,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_with_partial_mod_accredible_fallback() {
+    public function test_constructor_with_partial_mod_accredible_fallback(): void {
         global $CFG;
         $this->resetAfterTest();
 
@@ -167,16 +165,16 @@ class api_client_test extends advanced_testcase {
         $CFG->is_eu = false;
 
         $client = new api_client();
-        
+
         $reflection = new \ReflectionClass($client);
-        $api_base_property = $reflection->getProperty('api_base');
-        $api_base_property->setAccessible(true);
-        $api_key_property = $reflection->getProperty('api_key');
-        $api_key_property->setAccessible(true);
+        $apibaseproperty = $reflection->getProperty('apibase');
+        $apibaseproperty->setAccessible(true);
+        $apikeyproperty = $reflection->getProperty('apikey');
+        $apikeyproperty->setAccessible(true);
 
         // Should use block endpoint but mod API key.
-        $this->assertEquals('https://custom.endpoint.com/v1', $api_base_property->getValue($client));
-        $this->assertEquals('mod_api_key_partial', $api_key_property->getValue($client));
+        $this->assertEquals('https://custom.endpoint.com/v1', $apibaseproperty->getValue($client));
+        $this->assertEquals('mod_api_key_partial', $apikeyproperty->getValue($client));
     }
 
     /**
@@ -184,7 +182,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::__construct
      */
-    public function test_constructor_throws_exception_when_config_missing() {
+    public function test_constructor_throws_exception_when_config_missing(): void {
         $this->resetAfterTest();
 
         // Clear all config.
@@ -198,7 +196,7 @@ class api_client_test extends advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage('Accredible Wallet API key or endpoint missing');
-        
+
         new api_client();
     }
 
@@ -207,7 +205,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::get_wallet_url
      */
-    public function test_get_wallet_url_success() {
+    public function test_get_wallet_url_success(): void {
         $this->resetAfterTest();
 
         set_config('apikey', 'test_api_key', 'block_accredible_wallet');
@@ -216,11 +214,11 @@ class api_client_test extends advanced_testcase {
         $client = new api_client();
 
         // Use curl's mock_response mechanism for testing.
-        $expected_response = json_encode([
-            'link' => 'https://example.com/wallet/sso-link'
+        $expectedresponse = json_encode([
+            'link' => 'https://example.com/wallet/sso-link',
         ]);
 
-        \curl::mock_response($expected_response);
+        \curl::mock_response($expectedresponse);
 
         $result = $client->get_wallet_url('test@example.com', true);
 
@@ -234,7 +232,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::get_wallet_url
      */
-    public function test_get_wallet_url_throws_exception_on_invalid_json() {
+    public function test_get_wallet_url_throws_exception_on_invalid_json(): void {
         $this->resetAfterTest();
 
         set_config('apikey', 'test_api_key', 'block_accredible_wallet');
@@ -247,7 +245,7 @@ class api_client_test extends advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage('Invalid JSON response');
-        
+
         $client->get_wallet_url('test@example.com');
     }
 
@@ -256,7 +254,7 @@ class api_client_test extends advanced_testcase {
      *
      * @covers ::get_wallet_url
      */
-    public function test_get_wallet_url_throws_exception_on_empty_response() {
+    public function test_get_wallet_url_throws_exception_on_empty_response(): void {
         $this->resetAfterTest();
 
         set_config('apikey', 'test_api_key', 'block_accredible_wallet');
@@ -269,7 +267,7 @@ class api_client_test extends advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage('Invalid response format');
-        
+
         $client->get_wallet_url('test@example.com');
     }
 }

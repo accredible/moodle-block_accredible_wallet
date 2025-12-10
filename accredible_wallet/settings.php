@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
     global $CFG;
-    
+
     // Get mod_accredible config to use as defaults if available.
     $modconfig = get_config('mod_accredible');
 
@@ -34,12 +34,12 @@ if ($ADMIN->fulltree) {
         $modconfig->accredible_api_key = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
         $modconfig->is_eu = isset($CFG->is_eu) ? $CFG->is_eu : false;
     }
-    
+
     // Determine default API key from mod_accredible if available.
-    $default_apikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
-    
+    $defaultapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
+
     // Set default endpoint, use EU endpoint if mod_accredible is_eu is truthy.
-    $default_endpoint = isset($CFG->is_eu) && $CFG->is_eu
+    $defaultendpoint = isset($CFG->is_eu) && $CFG->is_eu
         ? 'https://eu.api.accredible.com/v1'
         : 'https://api.accredible.com/v1';
 
@@ -47,7 +47,7 @@ if ($ADMIN->fulltree) {
         'block_accredible_wallet/apikey',
         get_string('apikey', 'block_accredible_wallet'),
         get_string('apikey_desc', 'block_accredible_wallet'),
-        $default_apikey,
+        $defaultapikey,
         PARAM_TEXT
     ));
 
@@ -55,7 +55,7 @@ if ($ADMIN->fulltree) {
         'block_accredible_wallet/endpoint',
         get_string('endpoint', 'block_accredible_wallet'),
         get_string('endpoint_desc', 'block_accredible_wallet'),
-        $default_endpoint,
+        $defaultendpoint,
         PARAM_URL
     ));
 

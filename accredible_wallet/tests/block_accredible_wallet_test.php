@@ -22,8 +22,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
+namespace block_accredible_wallet;
 
+use advanced_testcase;
+use context_course;
+use moodle_page;
+use block_accredible_wallet;
+use block_accredible_wallet\local\api_client;
 /**
  * Unit tests for block_accredible_wallet.
  *
@@ -31,8 +36,14 @@ defined('MOODLE_INTERNAL') || die();
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class block_accredible_wallet_test extends \advanced_testcase {
+final class block_accredible_wallet_test extends advanced_testcase {
 
+    public static function setUpBeforeClass(): void {
+        require_once(__DIR__ . '/../../moodleblock.class.php');
+        require_once(__DIR__ . '/../classes/local/api_client.php');
+        require_once(__DIR__ . '/../block_accredible_wallet.php');
+        parent::setUpBeforeClass();
+    }
     /**
      * Test the get_wallet_url method.
      *
@@ -47,7 +58,6 @@ class block_accredible_wallet_test extends \advanced_testcase {
         // Mock the API client to avoid making real API calls.
         $mockresponse = (object) [
             'link' => 'https://example.com/wallet/sso-link',
-            'url' => 'https://example.com/wallet/sso-link',
         ];
 
         $apiclient = $this->getMockBuilder(api_client::class)
@@ -75,7 +85,7 @@ class block_accredible_wallet_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $course = $this->getDataGenerator()->create_course();
-        $page = new \moodle_page();
+        $page = new moodle_page();
         $page->set_context(context_course::instance($course->id));
         $page->set_pagelayout('course');
 
