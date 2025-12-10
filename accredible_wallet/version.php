@@ -29,4 +29,3 @@ $plugin->version   = 2025121000;
 $plugin->requires  = 2014051200; // Moodle 2.7+.
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->release   = '1.0.0';
-

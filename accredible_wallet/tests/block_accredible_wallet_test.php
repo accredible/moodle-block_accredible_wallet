@@ -37,7 +37,6 @@ use block_accredible_wallet\local\api_client;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class block_accredible_wallet_test extends advanced_testcase {
-
     public static function setUpBeforeClass(): void {
         require_once(__DIR__ . '/../../moodleblock.class.php');
         require_once(__DIR__ . '/../classes/local/api_client.php');

@@ -42,4 +42,3 @@ $string['missingconfig'] = 'Accredible Wallet API key or endpoint missing. Pleas
 $string['no_permission'] = 'You do not have permission to view this content.';
 $string['pluginname'] = 'Accredible Wallet';
 $string['view_accredible_wallet'] = 'View Accredible Wallet';
-

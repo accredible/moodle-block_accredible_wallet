@@ -34,7 +34,6 @@ require_once($CFG->dirroot . '/blocks/edit_form.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_accredible_wallet_edit_form extends block_edit_form {
-
     /**
      * Define the form.
      *
@@ -70,4 +69,3 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setDefault('config_buttontext', '');
     }
 }
-

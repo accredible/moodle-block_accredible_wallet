@@ -35,7 +35,6 @@ use block_accredible_wallet\local\api_client;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class api_client_test extends advanced_testcase {
-
     /**
      * Set up before class.
      */

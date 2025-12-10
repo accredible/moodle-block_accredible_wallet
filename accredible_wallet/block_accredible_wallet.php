@@ -34,7 +34,6 @@ require_once(__DIR__ . '/classes/local/api_client.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_accredible_wallet extends block_base {
-
     /**
      * Initialize the block.
      */

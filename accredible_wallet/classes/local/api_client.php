@@ -32,7 +32,6 @@ namespace block_accredible_wallet\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client {
-
     /** @var string API base URL */
     private $apibase;
 
@@ -121,4 +120,3 @@ class api_client {
         return $decoded;
     }
 }
-
