@@ -27,14 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 if ($ADMIN->fulltree) {
     global $CFG;
 
-    // Get mod_accredible config to use as defaults if available.
-    $modconfig = get_config('mod_accredible');
-
-    if (!empty($modconfig)) {
-        $modconfig->accredible_api_key = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
-        $modconfig->is_eu = isset($CFG->is_eu) ? $CFG->is_eu : false;
-    }
-
     // Determine default API key from mod_accredible if available.
     $defaultapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
 
