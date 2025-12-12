@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       php_version:
-        description: 'PHP version (e.g., 7.4, 8.0, 8.1)'
+        description: 'PHP version (e.g., 7.4, 8.1, 8.3)'
         required: false
         type: string
       moodle_branch:
@@ -45,8 +45,8 @@ jobs:
             }
 
             # Defaults (used if workflow_dispatch inputs are empty)
-            PHP_VERSIONS="${{ inputs.php_version || '7.4,8.0,8.1' }}"
-            MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_401_STABLE' }}"
+            PHP_VERSIONS="${{ inputs.php_version || '7.4,8.1,8.3' }}"
+            MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_405_STABLE' }}"
             DATABASE="${{ inputs.database || 'pgsql,mariadb' }}"
 
             # Convert to JSON
