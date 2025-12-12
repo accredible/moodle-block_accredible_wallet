@@ -5,10 +5,64 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+    inputs:
+      php_version:
+        description: 'PHP version (e.g., 7.4, 8.0, 8.1)'
+        required: false
+        type: string
+      moodle_branch:
+        description: 'Moodle branch (e.g., MOODLE_401_STABLE)'
+        required: false
+        type: string
+      database:
+        description: 'Database type'
+        required: false
+        type: choice
+        options:
+          - pgsql
+          - mariadb
 
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Set matrix
+        id: set-matrix
+        shell: bash
+        run: |
+            # Helper: turn comma string into JSON array
+            to_json_array() {
+              IFS=',' read -ra ITEMS <<< "$1"
+              printf '['
+              for i in "${!ITEMS[@]}"; do
+                printf '"%s"' "${ITEMS[$i]}"
+                if [ $i -lt $(( ${#ITEMS[@]} - 1 )) ]; then printf ','; fi
+              done
+              printf ']'
+            }
+
+            # Defaults (used if workflow_dispatch inputs are empty)
+            PHP_VERSIONS="${{ inputs.php_version || '7.4,8.0,8.1' }}"
+            MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_401_STABLE' }}"
+            DATABASE="${{ inputs.database || 'pgsql,mariadb' }}"
+
+            # Convert to JSON
+            PHP_JSON=$(to_json_array "$PHP_VERSIONS")
+            MOODLE_JSON=$(to_json_array "$MOODLE_BRANCH")
+            DB_JSON=$(to_json_array "$DATABASE")
+
+            # Build full matrix JSON
+            echo "matrix={\"php\":$PHP_JSON,\"moodle-branch\":$MOODLE_JSON,\"database\":$DB_JSON}" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: setup
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.setup.outputs.matrix) }}
 
     services:
       postgres:
@@ -30,13 +84,6 @@ jobs:
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 3
-
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['7.4', '8.0', '8.1']
-        moodle-branch: ['MOODLE_401_STABLE']
-        database: [pgsql, mariadb]
 
     steps:
       - name: Check out repository code
