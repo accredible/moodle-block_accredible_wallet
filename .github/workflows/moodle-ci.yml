@@ -33,15 +33,39 @@ jobs:
         id: set-matrix
         shell: bash
         run: |
-            # Helper: turn comma string into JSON array
-            to_json_array() {
-              IFS=',' read -ra ITEMS <<< "$1"
-              printf '['
-              for i in "${!ITEMS[@]}"; do
-                printf '"%s"' "${ITEMS[$i]}"
-                if [ $i -lt $(( ${#ITEMS[@]} - 1 )) ]; then printf ','; fi
+            # Helper: build matrix with explicit combinations
+            build_matrix() {
+              local php_versions="$1"
+              local moodle_branch="$2"
+              local database="$3"
+              
+              IFS=',' read -ra PHP_ARRAY <<< "$php_versions"
+              IFS=',' read -ra DB_ARRAY <<< "$database"
+              
+              printf '{"include":['
+              first=true
+              
+              for php in "${PHP_ARRAY[@]}"; do
+                php=$(echo "$php" | xargs) # trim whitespace
+                
+                # PHP 7.4 always uses MOODLE_401_STABLE
+                if [ "$php" = "7.4" ]; then
+                  moodle="MOODLE_401_STABLE"
+                else
+                  moodle="$moodle_branch"
+                fi
+                
+                for db in "${DB_ARRAY[@]}"; do
+                  db=$(echo "$db" | xargs) # trim whitespace
+                  
+                  if [ "$first" = false ]; then printf ','; fi
+                  first=false
+                  
+                  printf '{"php":"%s","moodle-branch":"%s","database":"%s"}' "$php" "$moodle" "$db"
+                done
               done
-              printf ']'
+              
+              printf ']}'
             }
 
             # Defaults (used if workflow_dispatch inputs are empty)
@@ -49,13 +73,10 @@ jobs:
             MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_405_STABLE' }}"
             DATABASE="${{ inputs.database || 'pgsql,mariadb' }}"
 
-            # Convert to JSON
-            PHP_JSON=$(to_json_array "$PHP_VERSIONS")
-            MOODLE_JSON=$(to_json_array "$MOODLE_BRANCH")
-            DB_JSON=$(to_json_array "$DATABASE")
-
-            # Build full matrix JSON
-            echo "matrix={\"php\":$PHP_JSON,\"moodle-branch\":$MOODLE_JSON,\"database\":$DB_JSON}" >> "$GITHUB_OUTPUT"
+            # Build matrix with explicit combinations
+            MATRIX_JSON=$(build_matrix "$PHP_VERSIONS" "$MOODLE_BRANCH" "$DATABASE")
+            
+            echo "matrix=$MATRIX_JSON" >> "$GITHUB_OUTPUT"
 
   test:
     needs: setup
