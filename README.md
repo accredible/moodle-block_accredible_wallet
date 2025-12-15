@@ -59,7 +59,7 @@ The block respects Moodle's capability system. Users need the `block/accredible_
 
 ## Requirements
 
-- Moodle 4.5 or higher
+- Moodle 2.7 or higher
 - PHP with cURL support
 - Valid Accredible API credentials
 
