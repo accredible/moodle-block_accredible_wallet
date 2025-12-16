@@ -59,7 +59,7 @@ The block respects Moodle's capability system. Users need the `block/accredible_
 
 ## Requirements
 
-- Moodle 4.5 or higher
+- Moodle 2.7 or higher
 - PHP with cURL support
 - Valid Accredible API credentials
 
@@ -71,6 +71,53 @@ The block respects Moodle's capability system. Users need the `block/accredible_
 - Permission-based access control
 - Embedded or external wallet display options
 - Secure SSO link generation
+
+## Testing
+
+Tests are run inside a Moodle container using [moodle-docker](https://github.com/moodlehq/moodle-docker). This provides a consistent testing environment with all required dependencies.
+
+### Prerequisites
+
+1. Set up moodle-docker following the [quick start guide](https://github.com/moodlehq/moodle-docker#quick-start)
+2. Ensure your Moodle instance is running with the plugin installed in the `blocks/` directory
+
+### Initializing PHPUnit
+
+Before running tests for the first time, you need to initialize the PHPUnit environment:
+
+```bash
+bin/moodle-docker-compose exec webserver php admin/tool/phpunit/cli/init.php
+```
+
+### Running Tests
+
+#### Run the Full Test Suite
+
+To run all tests for the block:
+
+```bash
+bin/moodle-docker-compose exec webserver vendor/bin/phpunit --testsuite block_accredible_wallet_testsuite
+```
+
+#### Run Individual Tests
+
+To run a specific test file:
+
+```bash
+bin/moodle-docker-compose exec webserver vendor/bin/phpunit accredible_wallet/tests/block_accredible_wallet_test.php
+```
+
+To run a specific test method:
+
+```bash
+bin/moodle-docker-compose exec webserver vendor/bin/phpunit --filter test_get_wallet_url accredible_wallet/tests/block_accredible_wallet_test.php
+```
+
+### Additional Information
+
+- All tests are executed inside the `webserver` container
+- The test environment is automatically configured by moodle-docker
+- For more information about moodle-docker, see the [official documentation](https://github.com/moodlehq/moodle-docker)
 
 ## Support
 

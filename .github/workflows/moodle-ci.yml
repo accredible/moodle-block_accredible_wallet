@@ -1,0 +1,168 @@
+name: Moodle Plugin CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      php_version:
+        description: 'PHP version (e.g., 7.4, 8.1, 8.3)'
+        required: false
+        type: string
+      moodle_branch:
+        description: 'Moodle branch (e.g., MOODLE_401_STABLE)'
+        required: false
+        type: string
+      database:
+        description: 'Database type'
+        required: false
+        type: choice
+        options:
+          - pgsql
+          - mariadb
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Set matrix
+        id: set-matrix
+        shell: bash
+        run: |
+            # Helper: build matrix with explicit combinations
+            build_matrix() {
+              local php_versions="$1"
+              local moodle_branch="$2"
+              local database="$3"
+              
+              IFS=',' read -ra PHP_ARRAY <<< "$php_versions"
+              IFS=',' read -ra DB_ARRAY <<< "$database"
+              
+              printf '{"include":['
+              first=true
+              
+              for php in "${PHP_ARRAY[@]}"; do
+                php=$(echo "$php" | xargs) # trim whitespace
+                
+                # PHP 7.4 always uses MOODLE_401_STABLE
+                if [ "$php" = "7.4" ]; then
+                  moodle="MOODLE_401_STABLE"
+                else
+                  moodle="$moodle_branch"
+                fi
+                
+                for db in "${DB_ARRAY[@]}"; do
+                  db=$(echo "$db" | xargs) # trim whitespace
+                  
+                  if [ "$first" = false ]; then printf ','; fi
+                  first=false
+                  
+                  printf '{"php":"%s","moodle-branch":"%s","database":"%s"}' "$php" "$moodle" "$db"
+                done
+              done
+              
+              printf ']}'
+            }
+
+            # Defaults (used if workflow_dispatch inputs are empty)
+            PHP_VERSIONS="${{ inputs.php_version || '7.4,8.1,8.3' }}"
+            MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_405_STABLE' }}"
+            DATABASE="${{ inputs.database || 'pgsql,mariadb' }}"
+
+            # Build matrix with explicit combinations
+            MATRIX_JSON=$(build_matrix "$PHP_VERSIONS" "$MOODLE_BRANCH" "$DATABASE")
+            
+            echo "matrix=$MATRIX_JSON" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: setup
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.setup.outputs.matrix) }}
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: 'postgres'
+          POSTGRES_HOST_AUTH_METHOD: 'trust'
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
+
+      mariadb:
+        image: mariadb:10
+        env:
+          MYSQL_USER: 'root'
+          MYSQL_ALLOW_EMPTY_PASSWORD: "true"
+          MYSQL_CHARACTER_SET_SERVER: "utf8mb4"
+          MYSQL_COLLATION_SERVER: "utf8mb4_unicode_ci"
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 3
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ${{ matrix.extensions }}
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo $(cd ci/bin; pwd) >> $GITHUB_PATH
+          echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+          sudo locale-gen en_AU.UTF-8
+          echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
+
+      - name: Install moodle-plugin-ci
+        run: moodle-plugin-ci install --plugin ./plugin/accredible_wallet --db-host=127.0.0.1
+        env:
+          DB: ${{ matrix.database }}
+          MOODLE_BRANCH: ${{ matrix.moodle-branch }}
+
+      - name: PHP Lint
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phplint
+
+      - name: PHP Mess Detector
+        continue-on-error: true # Show errors but don't fail the job
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpmd
+
+      - name: Moodle Code Checker
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpcs --max-warnings 0
+
+      - name: Moodle PHPDoc Checker
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpdoc --max-warnings 0
+
+      - name: Validating
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci validate
+
+      - name: Grunt
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci grunt --max-lint-warnings 0
+
+      - name: PHPUnit tests
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpunit --fail-on-warning
+
+      - name: Mark cancelled jobs as failed.
+        if: ${{ cancelled() }}
+        run: exit 1

@@ -34,7 +34,6 @@ require_once($CFG->dirroot . '/blocks/edit_form.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_accredible_wallet_edit_form extends block_edit_form {
-
     /**
      * Define the form.
      *
@@ -55,7 +54,13 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setType('config_iframeheight', PARAM_INT);
         $mform->addHelpButton('config_iframeheight', 'customiframeheight', 'block_accredible_wallet');
         $mform->setDefault('config_iframeheight', 600);
-        $mform->addRule('config_iframeheight', get_string('iframeheightinvalid', 'block_accredible_wallet'), 'numeric', null, 'client');
+        $mform->addRule(
+            'config_iframeheight',
+            get_string('iframeheightinvalid', 'block_accredible_wallet'),
+            'numeric',
+            null,
+            'client',
+        );
 
         // Custom button text.
         $mform->addElement('text', 'config_buttontext', get_string('custombuttontext', 'block_accredible_wallet'));
@@ -64,4 +69,3 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setDefault('config_buttontext', '');
     }
 }
-

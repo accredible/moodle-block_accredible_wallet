@@ -24,8 +24,6 @@
 
 namespace block_accredible_wallet\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * API client class for wallet SSO.
  *
@@ -34,12 +32,11 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client {
-
     /** @var string API base URL */
-    private $api_base;
+    private $apibase;
 
     /** @var string API key */
-    private $api_key;
+    private $apikey;
 
     /**
      * Constructor.
@@ -49,38 +46,35 @@ class api_client {
         global $CFG;
 
         // Get API configuration from block settings.
-        $api_key = get_config('block_accredible_wallet', 'apikey');
-        $api_base = get_config('block_accredible_wallet', 'endpoint');
-        
+        $apikey = get_config('block_accredible_wallet', 'apikey');
+        $apibase = get_config('block_accredible_wallet', 'endpoint');
+
         // Fallback to mod_accredible settings if block settings are empty.
-        if (empty($api_key) || empty($api_base)) {
+        if (empty($apikey) || empty($apibase)) {
             $modconfig = get_config('mod_accredible');
 
             if (!empty($modconfig)) {
-                $modconfig->accredible_api_key = $CFG->accredible_api_key;
-                $modconfig->is_eu = $CFG->is_eu;
+                $modconfig->accredibleapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
+                $modconfig->iseu = isset($CFG->is_eu) ? $CFG->is_eu : false;
             }
 
-            if (empty($api_key) && !empty($modconfig->accredible_api_key)) {
-                $api_key = $modconfig->accredible_api_key;
+            if (empty($apikey) && !empty($modconfig->accredibleapikey)) {
+                $apikey = $modconfig->accredibleapikey;
             }
-            if (empty($api_base)) {
-                // Determine endpoint based on is_eu setting from mod_accredible.
-                if (!empty($modconfig->is_eu)) {
-                    $api_base = 'https://eu.api.accredible.com/v1';
-                } else {
-                    $api_base = 'https://api.accredible.com/v1';
-                }
+            if (empty($apibase)) {
+                $apibase = isset($modconfig->iseu) && $modconfig->iseu
+                    ? 'https://eu.api.accredible.com/v1'
+                    : 'https://api.accredible.com/v1';
             }
         }
-        
+
         // Validate that we have required configuration.
-        if (empty($api_key) || empty($api_base)) {
+        if (empty($apikey) || empty($apibase)) {
             throw new \moodle_exception('missingconfig', 'block_accredible_wallet');
         }
-        
-        $this->api_base = rtrim($api_base, '/');
-        $this->api_key = $api_key;
+
+        $this->apibase = rtrim($apibase, '/');
+        $this->apikey = $apikey;
     }
 
     /**
@@ -92,17 +86,17 @@ class api_client {
      * @throws moodle_exception
      */
     public function get_wallet_url($email, $embed = true) {
-        $url = "{$this->api_base}/sso/generate_link";
+        $url = "{$this->apibase}/sso/generate_link";
 
         $payload = json_encode([
             'recipient_email' => $email,
             'wallet_view' => true,
-            'embed' => $embed
+            'embed' => $embed,
         ]);
 
         $curl = new \curl();
         $curl->setHeader([
-            "Authorization: Token {$this->api_key}",
+            "Authorization: Token {$this->apikey}",
             "Content-Type: application/json",
             "Accredible-Integration: Moodle",
         ]);
@@ -126,4 +120,3 @@ class api_client {
         return $decoded;
     }
 }
-

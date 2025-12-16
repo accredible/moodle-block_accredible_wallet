@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once($CFG->dirroot . '/blocks/accredible_wallet/classes/local/api_client.php');
+require_once(__DIR__ . '/classes/local/api_client.php');
 
 /**
  * Accredible Wallet block class.
@@ -34,7 +34,6 @@ require_once($CFG->dirroot . '/blocks/accredible_wallet/classes/local/api_client
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_accredible_wallet extends block_base {
-
     /**
      * Initialize the block.
      */
@@ -131,7 +130,13 @@ class block_accredible_wallet extends block_base {
                         'rel' => 'noopener noreferrer',
                     ]
                 );
-                $this->content->text = html_writer::div($button, 'accredible-wallet-button-container', ['style' => 'text-align:center;']);
+                $this->content->text = html_writer::div(
+                    $button,
+                    'accredible-wallet-button-container',
+                    [
+                        'style' => 'text-align:center;',
+                    ]
+                );
             }
         } catch (Exception $e) {
             $this->content->text = get_string('missingconfig', 'block_accredible_wallet');
@@ -159,4 +164,3 @@ class block_accredible_wallet extends block_base {
         return true;
     }
 }
-
