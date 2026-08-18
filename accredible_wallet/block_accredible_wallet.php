@@ -25,6 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/classes/local/api_client.php');
+require_once(__DIR__ . '/classes/local/wallet_link.php');
+
+use block_accredible_wallet\local\api_client;
+use block_accredible_wallet\local\wallet_link;
 
 /**
  * Accredible Wallet block class.
@@ -74,76 +78,133 @@ class block_accredible_wallet extends block_base {
         // Check capability.
         if (!has_capability('block/accredible_wallet:view', $this->context)) {
             $this->content->text = get_string('no_permission', 'block_accredible_wallet');
-            debugging('Accredible Wallet: No permission to view block', DEBUG_NORMAL);
             return $this->content;
         }
 
-        // Check if user is logged in and has an email.
+        // Nothing to show for guests, or for accounts we cannot identify to the API.
+        // This is not an error state, so the block stays silent and hides itself.
         if (!isloggedin() || isguestuser() || empty($USER->email)) {
-            $this->content->text = get_string('no_permission', 'block_accredible_wallet');
-            debugging('Accredible Wallet: User not logged in or has no email', DEBUG_NORMAL);
             return $this->content;
         }
 
         // Get embed setting.
-        $embed = get_config('block_accredible_wallet', 'embed');
+        $embed = (bool)get_config('block_accredible_wallet', 'embed');
 
-        // Get wallet URL from API.
-        try {
-            $client = new \block_accredible_wallet\local\api_client();
-            $response = $client->get_wallet_url($USER->email, $embed);
+        $result = $this->resolve_wallet_link($USER->email, $embed);
 
-            if (empty($response) || empty($response->link)) {
-                $this->content->text = get_string('missingconfig', 'block_accredible_wallet');
-                debugging('Accredible Wallet: Missing response: ' . json_encode($response), DEBUG_NORMAL);
-                return $this->content;
-            }
+        switch ($result->get_state()) {
+            case wallet_link::STATE_OK:
+                $this->content->text = $embed
+                    ? $this->render_iframe($result->get_link())
+                    : $this->render_button($result->get_link());
+                break;
 
-            // Get instance-specific settings.
-            $iframeheight = 600; // Default height.
-            if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
-                $iframeheight = (int)$this->config->iframeheight;
-            }
+            case wallet_link::STATE_NOT_CONFIGURED:
+                // Only the people who can fix it need to see this, and they see it
+                // in the block itself, so nothing is logged.
+                if (has_capability('moodle/site:config', context_system::instance())) {
+                    $this->content->text = get_string('notconfigured', 'block_accredible_wallet');
+                }
+                break;
 
-            $buttontext = get_string('view_accredible_wallet', 'block_accredible_wallet');
-            if (!empty($this->config->buttontext)) {
-                $buttontext = $this->config->buttontext;
-            }
+            case wallet_link::STATE_NO_WALLET:
+                // Expected for anyone without credentials - admins and teachers included.
+                // Render nothing unless the instance opted into an empty state message,
+                // and do not log: this is ordinary operation, not a fault.
+                if (!empty($this->config->showemptystate)) {
+                    $this->content->text = get_string('nowallet', 'block_accredible_wallet');
+                }
+                break;
 
-            // Display content based on embed mode.
-            if ($embed) {
-                // Display as embedded iframe.
-                $iframe = html_writer::tag('iframe', '', [
-                    'src' => $response->link,
-                    'style' => 'width:100%;height:' . $iframeheight . 'px;border:none;border-radius:8px;',
-                    'title' => get_string('pluginname', 'block_accredible_wallet'),
-                ]);
-                $this->content->text = html_writer::div($iframe, 'accredible-wallet-iframe-container');
-            } else {
-                // Display as button.
-                $button = html_writer::link(
-                    $response->link,
-                    $buttontext,
-                    [
-                        'class' => 'btn btn-primary',
-                        'target' => '_blank',
-                        'rel' => 'noopener noreferrer',
-                    ]
-                );
-                $this->content->text = html_writer::div(
-                    $button,
-                    'accredible-wallet-button-container',
-                    [
-                        'style' => 'text-align:center;',
-                    ]
-                );
-            }
-        } catch (Exception $e) {
-            $this->content->text = get_string('missingconfig', 'block_accredible_wallet');
-            debugging('Accredible Wallet: API error' . $e->getMessage(), DEBUG_NORMAL);
+            case wallet_link::STATE_UNAVAILABLE:
+            default:
+                // The client has already logged the detail via api_request_failed.
+                $this->content->text = get_string('unavailable', 'block_accredible_wallet');
+                break;
         }
 
         return $this->content;
+    }
+
+    /**
+     * Ask the API for this user's wallet link.
+     *
+     * @param string $email User email address
+     * @param bool $embed Whether the wallet is rendered embedded
+     * @return wallet_link
+     */
+    protected function resolve_wallet_link($email, $embed) {
+        try {
+            $client = $this->get_client();
+            return $client->get_wallet_url($email, $embed);
+        } catch (Throwable $e) {
+            // Nothing in the client is expected to throw, but a block must never
+            // take the page down with it.
+            return wallet_link::unavailable('unexpected exception: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Build the API client.
+     *
+     * Overridable so tests can substitute a stub.
+     *
+     * @return api_client
+     */
+    protected function get_client() {
+        return new api_client();
+    }
+
+    /**
+     * Render the wallet as an embedded iframe.
+     *
+     * @param string $link The wallet link
+     * @return string HTML
+     */
+    protected function render_iframe($link) {
+        $iframeheight = 600; // Default height.
+        if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
+            $iframeheight = (int)$this->config->iframeheight;
+        }
+
+        $iframe = html_writer::tag('iframe', '', [
+            'src' => $link,
+            'style' => 'width:100%;height:' . $iframeheight . 'px;border:none;border-radius:8px;',
+            'title' => get_string('pluginname', 'block_accredible_wallet'),
+        ]);
+
+        return html_writer::div($iframe, 'accredible-wallet-iframe-container');
+    }
+
+    /**
+     * Render the wallet as a button.
+     *
+     * @param string $link The wallet link
+     * @return string HTML
+     */
+    protected function render_button($link) {
+        $buttontext = get_string('view_accredible_wallet', 'block_accredible_wallet');
+        if (!empty($this->config->buttontext)) {
+            $buttontext = format_string($this->config->buttontext);
+        }
+
+        $button = html_writer::link(
+            $link,
+            $buttontext,
+            [
+                'class' => 'btn btn-primary',
+                'target' => '_blank',
+                'rel' => 'noopener noreferrer',
+            ]
+        );
+
+        return html_writer::div(
+            $button,
+            'accredible-wallet-button-container',
+            [
+                'style' => 'text-align:center;',
+            ]
+        );
     }
 
     /**

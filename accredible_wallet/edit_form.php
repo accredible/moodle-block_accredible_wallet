@@ -67,5 +67,11 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setType('config_buttontext', PARAM_TEXT);
         $mform->addHelpButton('config_buttontext', 'custombuttontext', 'block_accredible_wallet');
         $mform->setDefault('config_buttontext', '');
+
+        // Whether to tell users with no wallet, instead of hiding the block.
+        $mform->addElement('advcheckbox', 'config_showemptystate', get_string('showemptystate', 'block_accredible_wallet'));
+        $mform->setType('config_showemptystate', PARAM_BOOL);
+        $mform->addHelpButton('config_showemptystate', 'showemptystate', 'block_accredible_wallet');
+        $mform->setDefault('config_showemptystate', 0);
     }
 }

@@ -25,6 +25,7 @@
 namespace block_accredible_wallet;
 
 use advanced_testcase;
+use block_accredible_wallet\event\api_request_failed;
 use block_accredible_wallet\local\api_client;
 use block_accredible_wallet\local\wallet_link;
 
@@ -296,6 +297,47 @@ final class api_client_test extends advanced_testcase {
 
         $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
         $this->assertEquals('unexpected response format', $result->get_detail());
+    }
+
+    /**
+     * Test a 404 is treated as no wallet, with the message the API supplied.
+     *
+     * This is the state that used to surface as a configuration error, and the one
+     * place the block deliberately diverges from mod_accredible.
+     *
+     * @covers ::classify_response
+     */
+    public function test_404_is_no_wallet_and_is_not_logged(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $body = json_encode(['success' => false, 'data' => 'Recipient not found']);
+        $result = $this->classify(404, $body);
+
+        $this->assertEquals(wallet_link::STATE_NO_WALLET, $result->get_state());
+        $this->assertEquals('Recipient not found', $result->get_detail());
+        $this->assertEmpty($sink->get_events());
+    }
+
+    /**
+     * Test a server error is reported as unavailable and logged.
+     *
+     * @covers ::classify_response
+     */
+    public function test_server_error_is_unavailable_and_is_logged(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->classify(500, json_encode(['message' => 'Internal server error']));
+
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('Internal server error', $result->get_detail());
+
+        $events = $sink->get_events();
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(api_request_failed::class, $events[0]);
+        $this->assertStringContainsString('Internal server error', $events[0]->get_description());
+        $this->assertStringContainsString('500', $events[0]->get_description());
     }
 
     /**

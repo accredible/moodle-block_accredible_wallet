@@ -24,6 +24,8 @@
 
 namespace block_accredible_wallet\local;
 
+use block_accredible_wallet\event\api_request_failed;
+
 /**
  * API client class for wallet SSO.
  *
@@ -239,6 +241,33 @@ class api_client {
         }
 
         return null;
+    }
+
+    /**
+     * Record a failed request and describe it as unavailable.
+     *
+     * Logging lives here rather than in the block so the endpoint and status are
+     * known at the point of failure, matching how mod_accredible reports it.
+     *
+     * @param string $url The endpoint that was called
+     * @param int $httpcode HTTP status code, 0 when curl reported none
+     * @param string $detail What went wrong
+     * @return wallet_link
+     */
+    protected function fail($url, $httpcode, $detail) {
+        global $USER;
+
+        api_request_failed::create([
+            'context' => \context_system::instance(),
+            'relateduserid' => empty($USER->id) ? null : $USER->id,
+            'other' => [
+                'endpoint' => $url,
+                'http_status' => $httpcode ?: null,
+                'error' => $detail,
+            ],
+        ])->trigger();
+
+        return wallet_link::unavailable($detail);
     }
 
     /**
