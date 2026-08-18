@@ -33,9 +33,21 @@ $capabilities = [
             'guest' => CAP_PREVENT,
         ],
     ],
-    'block/accredible_wallet:myaddinstance' => [
+    // Required by the block manager when listing addable blocks and when placing an instance.
+    // Without it has_capability() reports the capability as missing and refuses the block.
+    'block/accredible_wallet:addinstance' => [
+        'riskbitmask' => RISK_SPAM | RISK_XSS,
         'captype' => 'write',
         'contextlevel' => CONTEXT_BLOCK,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+        'clonepermissionsfrom' => 'moodle/site:manageblocks',
+    ],
+    'block/accredible_wallet:myaddinstance' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
         'archetypes' => [
             'user' => CAP_ALLOW,
         ],

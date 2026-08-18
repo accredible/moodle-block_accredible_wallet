@@ -89,6 +89,11 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $page->set_pagelayout('course');
 
         $block = new block_accredible_wallet();
+
+        if (!method_exists($block, 'can_block_be_added')) {
+            $this->markTestSkipped('can_block_be_added() requires Moodle 4.3 or later.');
+        }
+
         $this->assertTrue($block->can_block_be_added($page));
     }
 }

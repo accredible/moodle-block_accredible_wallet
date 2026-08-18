@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['accredible_wallet:addinstance'] = 'Add a new Accredible Wallet block';
+$string['accredible_wallet:myaddinstance'] = 'Add a new Accredible Wallet block to the Dashboard';
 $string['accredible_wallet:view'] = 'View Accredible Wallet block';
 $string['apikey'] = 'API Key';
 $string['apikey_desc'] = 'API key for wallet access. Leave blank to inherit from mod_accredible plugin if available.';

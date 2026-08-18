@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_accredible_wallet';
-$plugin->version   = 2025121000;
-$plugin->requires  = 2014051200; // Moodle 2.7+.
+$plugin->version   = 2026081800;
+$plugin->requires  = 2022112800; // Moodle 4.1 (LTS) +.
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->release   = '1.0.0';
