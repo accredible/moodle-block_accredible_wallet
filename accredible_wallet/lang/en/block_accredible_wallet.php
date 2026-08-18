@@ -39,6 +39,7 @@ $string['embed'] = 'Embed Mode';
 $string['embed_desc'] = 'If enabled, the wallet will be displayed in an embedded iframe. If disabled, a "View Wallet" button will be shown instead.';
 $string['endpoint'] = 'API Endpoint';
 $string['endpoint_desc'] = 'API base endpoint URL. Leave blank to inherit from mod_accredible plugin if available.';
+$string['error'] = 'An error occurred while contacting Accredible.';
 $string['iframeheightinvalid'] = 'Iframe height must be a valid number';
 $string['missingconfig'] = 'Accredible Wallet API key or endpoint missing. Please configure this block or install the Accredible plugin.';
 $string['no_permission'] = 'You do not have permission to view this content.';

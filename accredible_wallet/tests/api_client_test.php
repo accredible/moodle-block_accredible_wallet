@@ -26,6 +26,7 @@ namespace block_accredible_wallet;
 
 use advanced_testcase;
 use block_accredible_wallet\local\api_client;
+use block_accredible_wallet\local\wallet_link;
 
 /**
  * Unit tests for api_client.
@@ -177,11 +178,12 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
-     * Test constructor throws exception when config is missing.
+     * Test the client reports itself unconfigured instead of throwing.
      *
-     * @covers ::__construct
+     * @covers ::is_configured
+     * @covers ::get_wallet_url
      */
-    public function test_constructor_throws_exception_when_config_missing(): void {
+    public function test_not_configured_when_config_missing(): void {
         $this->resetAfterTest();
 
         // Clear all config.
@@ -193,10 +195,13 @@ final class api_client_test extends advanced_testcase {
         $CFG->accredible_api_key = null;
         $CFG->is_eu = null;
 
-        $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage('Accredible Wallet API key or endpoint missing');
+        $client = new api_client();
 
-        new api_client();
+        $this->assertFalse($client->is_configured());
+        $this->assertEquals(
+            wallet_link::STATE_NOT_CONFIGURED,
+            $client->get_wallet_url('test@example.com')->get_state()
+        );
     }
 
     /**
@@ -207,65 +212,160 @@ final class api_client_test extends advanced_testcase {
     public function test_get_wallet_url_success(): void {
         $this->resetAfterTest();
 
-        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
-        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
-
-        $client = new api_client();
+        $client = $this->create_configured_client();
 
         // Use curl's mock_response mechanism for testing.
-        $expectedresponse = json_encode([
+        \curl::mock_response(json_encode([
             'link' => 'https://example.com/wallet/sso-link',
-        ]);
-
-        \curl::mock_response($expectedresponse);
+        ]));
 
         $result = $client->get_wallet_url('test@example.com', true);
 
-        $this->assertIsObject($result);
-        $this->assertEquals('https://example.com/wallet/sso-link', $result->link);
+        $this->assertTrue($result->is_ok());
+        $this->assertEquals(wallet_link::STATE_OK, $result->get_state());
+        $this->assertEquals('https://example.com/wallet/sso-link', $result->get_link());
     }
 
     /**
-     * Test get_wallet_url throws exception on invalid JSON.
+     * Test a response without a link is reported as no wallet, not as an error.
      *
      * @covers ::get_wallet_url
      */
-    public function test_get_wallet_url_throws_exception_on_invalid_json(): void {
+    public function test_get_wallet_url_reports_no_wallet_when_link_absent(): void {
         $this->resetAfterTest();
 
-        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
-        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
+        $client = $this->create_configured_client();
 
-        $client = new api_client();
+        \curl::mock_response(json_encode(['errors' => ['recipient not found']]));
+
+        $result = $client->get_wallet_url('nowallet@example.com');
+
+        $this->assertEquals(wallet_link::STATE_NO_WALLET, $result->get_state());
+        $this->assertFalse($result->is_ok());
+        $this->assertStringContainsString('recipient not found', $result->get_detail());
+    }
+
+    /**
+     * Test a user with no email address never reaches the API.
+     *
+     * @covers ::get_wallet_url
+     */
+    public function test_get_wallet_url_reports_no_wallet_without_email(): void {
+        $this->resetAfterTest();
+
+        $client = $this->create_configured_client();
+
+        $result = $client->get_wallet_url('');
+
+        $this->assertEquals(wallet_link::STATE_NO_WALLET, $result->get_state());
+    }
+
+    /**
+     * Test get_wallet_url reports invalid JSON as unavailable.
+     *
+     * @covers ::get_wallet_url
+     */
+    public function test_get_wallet_url_reports_unavailable_on_invalid_json(): void {
+        $this->resetAfterTest();
+
+        $client = $this->create_configured_client();
 
         // Mock an invalid JSON response.
         \curl::mock_response('This is not valid JSON{');
 
-        $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage('Invalid JSON response');
+        $result = $client->get_wallet_url('test@example.com');
 
-        $client->get_wallet_url('test@example.com');
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('invalid json response', $result->get_detail());
     }
 
     /**
-     * Test get_wallet_url with empty response.
+     * Test get_wallet_url reports an empty response as unavailable.
      *
      * @covers ::get_wallet_url
      */
-    public function test_get_wallet_url_throws_exception_on_empty_response(): void {
+    public function test_get_wallet_url_reports_unavailable_on_empty_response(): void {
         $this->resetAfterTest();
 
-        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
-        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
-
-        $client = new api_client();
+        $client = $this->create_configured_client();
 
         // Mock an empty response.
         \curl::mock_response('null');
 
-        $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage('Invalid response format');
+        $result = $client->get_wallet_url('test@example.com');
 
-        $client->get_wallet_url('test@example.com');
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('unexpected response format', $result->get_detail());
+    }
+
+    /**
+     * Test rejected credentials are reported as unavailable, not as a missing wallet.
+     *
+     * @covers ::classify_response
+     */
+    public function test_rejected_credentials_are_unavailable(): void {
+        $this->resetAfterTest();
+        $this->redirectEvents();
+
+        $result = $this->classify(401, json_encode(['success' => false, 'data' => 'Invalid token']));
+
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('Invalid token', $result->get_detail());
+    }
+
+    /**
+     * Test the error shapes the API is known to return.
+     *
+     * @covers ::normalize_error
+     * @dataProvider error_shape_provider
+     * @param string $body Raw response body
+     * @param string $expected Expected message
+     */
+    public function test_normalize_error_shapes(string $body, string $expected): void {
+        $this->assertEquals($expected, api_client::normalize_error(json_decode($body), 400));
+    }
+
+    /**
+     * Response bodies the Accredible API is known to return, and their messages.
+     *
+     * @return array
+     */
+    public static function error_shape_provider(): array {
+        return [
+            'success flag with data' => ['{"success":false,"data":"Recipient not found"}', 'Recipient not found'],
+            'single error string' => ['{"error":"invalid recipient"}', 'invalid recipient'],
+            'errors as string' => ['{"errors":"forbidden"}', 'forbidden'],
+            'errors keyed by field' => ['{"errors":{"email":["is invalid","is required"]}}', 'email: is invalid, is required'],
+            'errors as list' => ['{"errors":["recipient not found"]}', 'recipient not found'],
+            'message field' => ['{"message":"bad request"}', 'bad request'],
+        ];
+    }
+
+    /**
+     * Classify a response without going through curl.
+     *
+     * @param int $httpcode HTTP status code
+     * @param string $body Raw response body
+     * @return wallet_link
+     */
+    private function classify(int $httpcode, string $body): wallet_link {
+        $method = new \ReflectionMethod(api_client::class, 'classify_response');
+        $method->setAccessible(true);
+
+        $url = 'https://api.accredible.com/v1/sso/generate_link';
+
+        return $method->invoke($this->create_configured_client(), $httpcode, $body, $url);
+    }
+
+    /**
+     * Build a client with usable credentials.
+     *
+     * @return api_client
+     */
+    private function create_configured_client(): api_client {
+        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
+        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
+
+        return new api_client();
     }
 }
