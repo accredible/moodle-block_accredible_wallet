@@ -66,7 +66,7 @@ class api_client {
             $modconfig = get_config('mod_accredible');
 
             if (!empty($modconfig)) {
-                // mod_accredible keeps its API key and region in core config ($CFG), not
+                // The mod_accredible plugin keeps its API key and region in core config ($CFG), not
                 // in its plugin config. They are read here only as a fallback, never written.
                 $modconfig->accredibleapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
                 $modconfig->iseu = isset($CFG->is_eu) ? $CFG->is_eu : false;
