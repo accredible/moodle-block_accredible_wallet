@@ -6,88 +6,18 @@ on:
       - main
   pull_request:
   workflow_dispatch:
-    inputs:
-      php_version:
-        description: 'PHP version (e.g., 7.4, 8.1, 8.3)'
-        required: false
-        type: string
-      moodle_branch:
-        description: 'Moodle branch (e.g., MOODLE_401_STABLE)'
-        required: false
-        type: string
-      database:
-        description: 'Database type'
-        required: false
-        type: choice
-        options:
-          - pgsql
-          - mariadb
+
+permissions:
+  contents: read
 
 jobs:
-  setup:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.set-matrix.outputs.matrix }}
-    steps:
-      - name: Set matrix
-        id: set-matrix
-        shell: bash
-        run: |
-            # Helper: build matrix with explicit combinations
-            build_matrix() {
-              local php_versions="$1"
-              local moodle_branch="$2"
-              local database="$3"
-              
-              IFS=',' read -ra PHP_ARRAY <<< "$php_versions"
-              IFS=',' read -ra DB_ARRAY <<< "$database"
-              
-              printf '{"include":['
-              first=true
-              
-              for php in "${PHP_ARRAY[@]}"; do
-                php=$(echo "$php" | xargs) # trim whitespace
-                
-                # PHP 7.4 always uses MOODLE_401_STABLE
-                if [ "$php" = "7.4" ]; then
-                  moodle="MOODLE_401_STABLE"
-                else
-                  moodle="$moodle_branch"
-                fi
-                
-                for db in "${DB_ARRAY[@]}"; do
-                  db=$(echo "$db" | xargs) # trim whitespace
-                  
-                  if [ "$first" = false ]; then printf ','; fi
-                  first=false
-                  
-                  printf '{"php":"%s","moodle-branch":"%s","database":"%s"}' "$php" "$moodle" "$db"
-                done
-              done
-              
-              printf ']}'
-            }
-
-            # Defaults (used if workflow_dispatch inputs are empty)
-            PHP_VERSIONS="${{ inputs.php_version || '7.4,8.1,8.3' }}"
-            MOODLE_BRANCH="${{ inputs.moodle_branch || 'MOODLE_405_STABLE' }}"
-            DATABASE="${{ inputs.database || 'pgsql,mariadb' }}"
-
-            # Build matrix with explicit combinations
-            MATRIX_JSON=$(build_matrix "$PHP_VERSIONS" "$MOODLE_BRANCH" "$DATABASE")
-            
-            echo "matrix=$MATRIX_JSON" >> "$GITHUB_OUTPUT"
-
   test:
-    needs: setup
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs.setup.outputs.matrix) }}
+    runs-on: ubuntu-24.04
 
+    # Only the service the job's database needs is started: an empty image skips the others.
     services:
       postgres:
-        image: postgres:15
+        image: ${{ matrix.database == 'pgsql' && 'postgres:17' || '' }}
         env:
           POSTGRES_USER: 'postgres'
           POSTGRES_HOST_AUTH_METHOD: 'trust'
@@ -96,21 +26,52 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
 
       mariadb:
-        image: mariadb:10
+        image: ${{ matrix.database == 'mariadb' && 'mariadb:11.4' || '' }}
         env:
-          MYSQL_USER: 'root'
-          MYSQL_ALLOW_EMPTY_PASSWORD: "true"
-          MYSQL_CHARACTER_SET_SERVER: "utf8mb4"
-          MYSQL_COLLATION_SERVER: "utf8mb4_unicode_ci"
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MYSQL_CHARACTER_SET_SERVER: 'utf8mb4'
+          MYSQL_COLLATION_SERVER: 'utf8mb4_unicode_ci'
         ports:
           - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 3
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval 10s --health-timeout 5s --health-retries 3
+
+      mysql:
+        image: ${{ matrix.database == 'mysqli' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_CHARACTER_SET_SERVER: 'utf8mb4'
+          MYSQL_COLLATION_SERVER: 'utf8mb4_unicode_ci'
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 5
+
+    strategy:
+      fail-fast: false
+      # Every supported Moodle branch (version.php $plugin->supported) on its lowest and
+      # highest supported PHP, with each database covered on the oldest and newest branch.
+      # Database images meet the newest branch's minimums (Moodle 5.3: PostgreSQL 17,
+      # MariaDB 11.4, MySQL 8.4), which the older branches also accept.
+      matrix:
+        include:
+          - { moodle-branch: 'MOODLE_405_STABLE', php: '8.1', database: 'pgsql' }
+          - { moodle-branch: 'MOODLE_405_STABLE', php: '8.3', database: 'mariadb' }
+          - { moodle-branch: 'MOODLE_405_STABLE', php: '8.3', database: 'mysqli' }
+          - { moodle-branch: 'MOODLE_501_STABLE', php: '8.2', database: 'pgsql' }
+          - { moodle-branch: 'MOODLE_501_STABLE', php: '8.4', database: 'mariadb' }
+          - { moodle-branch: 'MOODLE_502_STABLE', php: '8.3', database: 'mysqli' }
+          - { moodle-branch: 'MOODLE_502_STABLE', php: '8.4', database: 'pgsql' }
+          - { moodle-branch: 'MOODLE_503_STABLE', php: '8.3', database: 'pgsql' }
+          - { moodle-branch: 'MOODLE_503_STABLE', php: '8.4', database: 'mariadb' }
+          - { moodle-branch: 'MOODLE_503_STABLE', php: '8.4', database: 'mysqli' }
+
+    name: test (${{ matrix.moodle-branch }}, PHP ${{ matrix.php }}, ${{ matrix.database }})
 
     steps:
       - name: Check out repository code
         uses: actions/checkout@v4
         with:
           path: plugin
+          persist-credentials: false
 
       - name: Setup PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
@@ -120,6 +81,7 @@ jobs:
           ini-values: max_input_vars=5000
           coverage: none
 
+      # ^4 resolves to 4.5.8 or later, which handles the public/ directory layout of Moodle 5.1+.
       - name: Initialise moodle-plugin-ci
         run: |
           composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
@@ -154,6 +116,14 @@ jobs:
       - name: Validating
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci validate
+
+      - name: Check upgrade savepoints
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci savepoints
+
+      - name: Mustache Lint
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci mustache
 
       - name: Grunt
         if: ${{ !cancelled() }}
