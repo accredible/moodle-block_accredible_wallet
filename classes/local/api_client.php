@@ -55,35 +55,48 @@ class api_client {
      * Reads API configuration from Moodle config.
      */
     public function __construct() {
-        global $CFG;
-
-        // Get API configuration from block settings.
+        // The block's own settings win. Blank ones are resolved at request time, so a
+        // change to mod_accredible's key or region reaches the block straight away.
         $apikey = get_config('block_accredible_wallet', 'apikey');
         $apibase = get_config('block_accredible_wallet', 'endpoint');
 
-        // Fallback to mod_accredible settings if block settings are empty.
-        if (empty($apikey) || empty($apibase)) {
-            $modconfig = get_config('mod_accredible');
-
-            if (!empty($modconfig)) {
-                // The mod_accredible plugin keeps its API key and region in core config ($CFG), not
-                // in its plugin config. They are read here only as a fallback, never written.
-                $modconfig->accredibleapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
-                $modconfig->iseu = isset($CFG->is_eu) ? $CFG->is_eu : false;
-            }
-
-            if (empty($apikey) && !empty($modconfig->accredibleapikey)) {
-                $apikey = $modconfig->accredibleapikey;
-            }
-            if (empty($apibase)) {
-                $apibase = isset($modconfig->iseu) && $modconfig->iseu
-                    ? 'https://eu.api.accredible.com/v1'
-                    : 'https://api.accredible.com/v1';
-            }
+        if (empty($apikey)) {
+            $apikey = self::inherited_api_key();
+        }
+        if (empty($apibase)) {
+            $apibase = self::inherited_endpoint();
         }
 
         $this->apibase = empty($apibase) ? '' : rtrim($apibase, '/');
         $this->apikey = empty($apikey) ? '' : $apikey;
+    }
+
+    /**
+     * The API key used when the block's own setting is blank.
+     *
+     * The mod_accredible plugin keeps its API key in core config ($CFG), not in its
+     * plugin config. It is only ever read here, never written or copied.
+     *
+     * @return string The mod_accredible API key, or an empty string if there is none
+     */
+    public static function inherited_api_key() {
+        global $CFG;
+
+        return empty($CFG->accredible_api_key) ? '' : (string)$CFG->accredible_api_key;
+    }
+
+    /**
+     * The endpoint used when the block's own setting is blank.
+     *
+     * Follows the region mod_accredible is configured for, which it also keeps in
+     * core config, and defaults to the US endpoint when it is not installed.
+     *
+     * @return string The API base URL
+     */
+    public static function inherited_endpoint() {
+        global $CFG;
+
+        return empty($CFG->is_eu) ? 'https://api.accredible.com/v1' : 'https://eu.api.accredible.com/v1';
     }
 
     /**

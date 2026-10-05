@@ -198,6 +198,48 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
+     * Test a blank block key follows mod_accredible's key when it changes.
+     *
+     * The key is resolved on every request rather than copied, so rotating it in
+     * mod_accredible reaches the block without touching the block's settings.
+     *
+     * @covers ::__construct
+     */
+    public function test_blank_key_follows_changed_mod_accredible_key(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        set_config('apikey', '', 'block_accredible_wallet');
+        set_config('endpoint', '', 'block_accredible_wallet');
+
+        $CFG->accredible_api_key = 'old_mod_key';
+        $this->assertEquals('old_mod_key', $this->resolved_api_key(new api_client()));
+
+        $CFG->accredible_api_key = 'rotated_mod_key';
+        $this->assertEquals('rotated_mod_key', $this->resolved_api_key(new api_client()));
+    }
+
+    /**
+     * Test the inherited key and endpoint follow mod_accredible, and default without it.
+     *
+     * @covers ::inherited_api_key
+     * @covers ::inherited_endpoint
+     */
+    public function test_inherited_settings(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        unset($CFG->accredible_api_key, $CFG->is_eu);
+        $this->assertEquals('', api_client::inherited_api_key());
+        $this->assertEquals('https://api.accredible.com/v1', api_client::inherited_endpoint());
+
+        $CFG->accredible_api_key = 'mod_api_key_456';
+        $CFG->is_eu = true;
+        $this->assertEquals('mod_api_key_456', api_client::inherited_api_key());
+        $this->assertEquals('https://eu.api.accredible.com/v1', api_client::inherited_endpoint());
+    }
+
+    /**
      * Test get_wallet_url with successful response.
      *
      * @covers ::get_wallet_url
@@ -441,6 +483,19 @@ final class api_client_test extends advanced_testcase {
         $url = 'https://api.accredible.com/v1/sso/generate_link';
 
         return $method->invoke($this->create_configured_client(), $httpcode, $body, $url);
+    }
+
+    /**
+     * Read the API key a client resolved.
+     *
+     * @param api_client $client The client
+     * @return string
+     */
+    private function resolved_api_key(api_client $client): string {
+        $property = new \ReflectionProperty(api_client::class, 'apikey');
+        $property->setAccessible(true);
+
+        return $property->getValue($client);
     }
 
     /**

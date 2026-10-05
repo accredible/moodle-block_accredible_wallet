@@ -42,7 +42,9 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 2. Configure the following settings:
    - **API key**: Your Accredible API key
    - **API endpoint**: The Accredible API base URL
-   - **Embed mode**: Enable to show wallet in iframe, disable for button view
+   - **Embed mode**: Enable to show wallet in iframe, disable for button view. The embedded wallet needs a wide
+     area such as the Dashboard's main content. In narrow areas, like a course's block drawer, the wallet is
+     cut off, so use the button there.
 
 ### Instance-Specific Configuration
 
