@@ -24,9 +24,6 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/classes/local/api_client.php');
-require_once(__DIR__ . '/classes/local/wallet_link.php');
-
 use block_accredible_wallet\local\api_client;
 use block_accredible_wallet\local\wallet_link;
 
@@ -38,6 +35,15 @@ use block_accredible_wallet\local\wallet_link;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_accredible_wallet extends block_base {
+    /** @var int Iframe height in pixels when the instance does not set one. */
+    const IFRAME_HEIGHT_DEFAULT = 600;
+
+    /** @var int Smallest iframe height in pixels an instance may set. */
+    const IFRAME_HEIGHT_MIN = 200;
+
+    /** @var int Largest iframe height in pixels an instance may set. */
+    const IFRAME_HEIGHT_MAX = 3000;
+
     /**
      * Initialize the block.
      */
@@ -162,14 +168,20 @@ class block_accredible_wallet extends block_base {
      * @return string HTML
      */
     protected function render_iframe($link) {
-        $iframeheight = 600; // Default height.
+        // The edit form enforces the range, but instances saved before it did may hold
+        // any value, so anything outside it falls back to the default.
+        $iframeheight = self::IFRAME_HEIGHT_DEFAULT;
         if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
-            $iframeheight = (int)$this->config->iframeheight;
+            $configured = (int)$this->config->iframeheight;
+            if ($configured >= self::IFRAME_HEIGHT_MIN && $configured <= self::IFRAME_HEIGHT_MAX) {
+                $iframeheight = $configured;
+            }
         }
 
+        // Only the height varies per instance; the rest of the styling is in styles.css.
         $iframe = html_writer::tag('iframe', '', [
             'src' => $link,
-            'style' => 'width:100%;height:' . $iframeheight . 'px;border:none;border-radius:8px;',
+            'style' => 'height:' . $iframeheight . 'px;',
             'title' => get_string('pluginname', 'block_accredible_wallet'),
         ]);
 
@@ -198,13 +210,7 @@ class block_accredible_wallet extends block_base {
             ]
         );
 
-        return html_writer::div(
-            $button,
-            'accredible-wallet-button-container',
-            [
-                'style' => 'text-align:center;',
-            ]
-        );
+        return html_writer::div($button, 'accredible-wallet-button-container');
     }
 
     /**

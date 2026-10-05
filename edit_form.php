@@ -53,14 +53,7 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->addElement('text', 'config_iframeheight', get_string('customiframeheight', 'block_accredible_wallet'));
         $mform->setType('config_iframeheight', PARAM_INT);
         $mform->addHelpButton('config_iframeheight', 'customiframeheight', 'block_accredible_wallet');
-        $mform->setDefault('config_iframeheight', 600);
-        $mform->addRule(
-            'config_iframeheight',
-            get_string('iframeheightinvalid', 'block_accredible_wallet'),
-            'numeric',
-            null,
-            'client',
-        );
+        $mform->setDefault('config_iframeheight', block_accredible_wallet::IFRAME_HEIGHT_DEFAULT);
 
         // Custom button text.
         $mform->addElement('text', 'config_buttontext', get_string('custombuttontext', 'block_accredible_wallet'));
@@ -73,5 +66,29 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $mform->setType('config_showemptystate', PARAM_BOOL);
         $mform->addHelpButton('config_showemptystate', 'showemptystate', 'block_accredible_wallet');
         $mform->setDefault('config_showemptystate', 0);
+    }
+
+    /**
+     * Validate the form.
+     *
+     * The iframe height is checked here rather than with a client-side rule, so a
+     * zero, negative or oversized height can never be saved.
+     *
+     * @param array $data Submitted data
+     * @param array $files Uploaded files
+     * @return array Errors keyed by element name
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+
+        $height = isset($data['config_iframeheight']) ? (int)$data['config_iframeheight'] : 0;
+        if ($height < block_accredible_wallet::IFRAME_HEIGHT_MIN || $height > block_accredible_wallet::IFRAME_HEIGHT_MAX) {
+            $errors['config_iframeheight'] = get_string('iframeheightinvalid', 'block_accredible_wallet', (object)[
+                'min' => block_accredible_wallet::IFRAME_HEIGHT_MIN,
+                'max' => block_accredible_wallet::IFRAME_HEIGHT_MAX,
+            ]);
+        }
+
+        return $errors;
     }
 }
