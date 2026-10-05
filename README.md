@@ -28,7 +28,9 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 ## Installation
 
-1. Copy the `accredible_wallet` folder to your Moodle `blocks/` directory
+1. Download the release ZIP and install it via Site administration → Plugins → Install plugins,
+   or clone this repository into your Moodle `blocks/accredible_wallet` directory:
+   `git clone https://github.com/accredible/moodle-block_accredible_wallet.git blocks/accredible_wallet`
 2. Log in as an administrator and navigate to Site administration → Notifications
 3. Follow the installation prompts
 
@@ -79,7 +81,7 @@ Tests are run inside a Moodle container using [moodle-docker](https://github.com
 ### Prerequisites
 
 1. Set up moodle-docker following the [quick start guide](https://github.com/moodlehq/moodle-docker#quick-start)
-2. Ensure your Moodle instance is running with the plugin installed in the `blocks/` directory
+2. Ensure your Moodle instance is running with the plugin installed at `blocks/accredible_wallet`
 
 ### Initializing PHPUnit
 
@@ -104,13 +106,13 @@ bin/moodle-docker-compose exec webserver vendor/bin/phpunit --testsuite block_ac
 To run a specific test file:
 
 ```bash
-bin/moodle-docker-compose exec webserver vendor/bin/phpunit accredible_wallet/tests/block_accredible_wallet_test.php
+bin/moodle-docker-compose exec webserver vendor/bin/phpunit blocks/accredible_wallet/tests/block_accredible_wallet_test.php
 ```
 
 To run a specific test method:
 
 ```bash
-bin/moodle-docker-compose exec webserver vendor/bin/phpunit --filter test_get_wallet_url accredible_wallet/tests/block_accredible_wallet_test.php
+bin/moodle-docker-compose exec webserver vendor/bin/phpunit --filter test_get_wallet_url blocks/accredible_wallet/tests/block_accredible_wallet_test.php
 ```
 
 ### Additional Information

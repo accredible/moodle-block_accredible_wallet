@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Repository tooling, kept out of release archives (git archive / GitHub tag zips)
+.github export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
