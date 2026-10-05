@@ -28,7 +28,7 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 ## Installation
 
-1. Download the release ZIP and install it via Site administration → Plugins → Install plugins,
+1. Download the ZIP from the [latest release](https://github.com/accredible/moodle-block_accredible_wallet/releases/latest) and install it via Site administration → Plugins → Install plugins,
    or clone this repository into your Moodle `blocks/accredible_wallet` directory:
    `git clone https://github.com/accredible/moodle-block_accredible_wallet.git blocks/accredible_wallet`
 2. Log in as an administrator and navigate to Site administration → Notifications
