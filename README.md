@@ -116,6 +116,60 @@ To run a specific test method:
 bin/moodle-docker-compose exec webserver vendor/bin/phpunit --filter test_get_wallet_url blocks/accredible_wallet/tests/block_accredible_wallet_test.php
 ```
 
+### Manual testing
+
+Before tagging a release, install the release ZIP on a clean site and check every state the block can be in.
+The examples use moodle-docker, run from its folder, with the web container named `webserver`.
+
+#### Build the ZIP
+
+From this repository, build the same ZIP the release workflow publishes:
+
+```bash
+git archive --format=zip --prefix=accredible_wallet/ -o block_accredible_wallet.zip HEAD
+```
+
+#### Install it
+
+Either way works, with the site's developer debugging and `debugdisplay` on so that any notice is visible:
+
+- **Through the UI:** *Site administration → Plugins → Install plugins*, upload the ZIP, then follow the upgrade
+  prompts. This is the path the Moodle Plugins directory reviewers use.
+- **From the command line:** unzip into `blocks/` and run the upgrade:
+
+  ```bash
+  docker cp block_accredible_wallet.zip "$(bin/moodle-docker-compose ps -q webserver)":/tmp/
+  bin/moodle-docker-compose exec webserver bash -c \
+    'cd blocks && unzip -q /tmp/block_accredible_wallet.zip && php ../admin/cli/upgrade.php --non-interactive'
+  ```
+
+To reinstall, uninstall the block first in *Site administration → Plugins → Plugins overview*.
+If you only remove the folder, the database still holds the old version.
+
+#### Configure it
+
+- If `mod_accredible` is installed and configured, the block uses its API key and region, so no setup is
+  needed. Otherwise, set an API key in *Site administration → Plugins → Blocks → Accredible Wallet*.
+- To test against a non-production Accredible environment, set the block's *API endpoint* to it.
+  The block does not read `mod_accredible`'s `ACCREDIBLE_DEV_API_ENDPOINT` environment variable.
+
+#### Checklist
+
+- [ ] As an admin, add the block on the Dashboard and on a course page, with no capability error.
+- [ ] **Working wallet** (a user who has credentials): in embed mode, the iframe is full width at the
+      instance's height. In button mode, the button is centred and opens the wallet in a new tab.
+- [ ] **No wallet:** the block is hidden. When the instance's *Show a message when the user has no
+      wallet* setting is on, it shows a short message instead.
+- [ ] **Not configured** (no API key here or in `mod_accredible`): admins see the notice, and other users see nothing.
+- [ ] **Unavailable** (set a wrong API key): viewers see "temporarily unavailable", and an
+      `api_request_failed` event appears in the logs.
+- [ ] **Iframe height:** heights of 0, 50, 5000 and an empty field are rejected. 200, 800 and 3000 save.
+- [ ] *Site administration → Users → Privacy and policies → Plugin privacy registry* lists Accredible as an
+      external location receiving the email field.
+- [ ] No error page or PHP notice appears anywhere above.
+
+Repeat on the oldest and newest supported Moodle versions, and on both PostgreSQL and MySQL.
+
 ### Additional Information
 
 - All tests are executed inside the `webserver` container

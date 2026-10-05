@@ -306,6 +306,12 @@ class api_client {
      * @return \curl
      */
     protected function create_curl() {
+        global $CFG;
+
+        // The curl class lives in filelib.php, which not every entry point loads
+        // (CLI scripts, for one). Without it the block falls back to "unavailable".
+        require_once($CFG->libdir . '/filelib.php');
+
         return new \curl();
     }
 }
