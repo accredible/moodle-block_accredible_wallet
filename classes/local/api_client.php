@@ -193,7 +193,7 @@ class api_client {
         if (!self::is_safe_link($decoded->link)) {
             // The link goes straight into an iframe src or a link href, so anything
             // other than a well-formed https URL is treated as a fault, never rendered.
-            return $this->fail($url, $httpcode, 'link in response is not an https url');
+            return $this->fail($url, $httpcode, 'link in response is not an https url', $latencyms);
         }
 
         return wallet_link::ok($decoded->link);
