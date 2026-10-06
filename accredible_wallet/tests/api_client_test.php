@@ -268,6 +268,7 @@ final class api_client_test extends advanced_testcase {
      */
     public function test_get_wallet_url_reports_unavailable_on_invalid_json(): void {
         $this->resetAfterTest();
+        $sink = $this->redirectEvents();
 
         $client = $this->create_configured_client();
 
@@ -278,6 +279,12 @@ final class api_client_test extends advanced_testcase {
 
         $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
         $this->assertEquals('invalid json response', $result->get_detail());
+
+        // The request time is recorded so a slow or timed-out call can be told apart.
+        $events = $sink->get_events();
+        $this->assertCount(1, $events);
+        $this->assertIsInt($events[0]->other['latencyms']);
+        $this->assertGreaterThanOrEqual(0, $events[0]->other['latencyms']);
     }
 
     /**
@@ -302,8 +309,8 @@ final class api_client_test extends advanced_testcase {
     /**
      * Test a 404 is treated as no wallet, with the message the API supplied.
      *
-     * This is the state that used to surface as a configuration error, and the one
-     * place the block deliberately diverges from mod_accredible.
+     * This is the state that used to surface as a configuration error; a user
+     * with no wallet is ordinary operation, so nothing is logged.
      *
      * @covers ::classify_response
      */

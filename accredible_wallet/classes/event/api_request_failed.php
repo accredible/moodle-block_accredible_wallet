@@ -19,9 +19,13 @@ namespace block_accredible_wallet\event;
 /**
  * The api_request_failed event class.
  *
- * Fired when an Accredible API request fails (curl error, non-2xx, or error body).
- * Mirrors \mod_accredible\event\api_request_failed so failures from either plugin
- * read the same way in the log report.
+ * Fired when the wallet SSO link request to Accredible fails: a transport error
+ * (including a timeout), a non-2xx status other than 404, or a body that is not a
+ * usable response.
+ *
+ * The "other" data carries the endpoint, the HTTP status (null when no response
+ * arrived), the error detail and the request time in milliseconds. The Logs report
+ * shows only the description, never "other", so each of these is written into it.
  *
  * A user who simply has no wallet is ordinary operation, not a failure, and does
  * not fire this event. Neither does missing configuration: that is reported to
@@ -58,9 +62,13 @@ class api_request_failed extends \core\event\base {
      */
     public function get_description() {
         $endpoint = $this->other['endpoint'] ?? '';
-        $status = $this->other['http_status'] ?? '';
+        $status = $this->other['http_status'] ?? null;
+        $latencyms = $this->other['latencyms'] ?? null;
         $error = $this->other['error'] ?? '';
+        $statustext = $status ? "HTTP status: {$status}" : 'no HTTP response';
+        // A transport error that took about REQUEST_TIMEOUT seconds was a timeout.
+        $latencytext = $latencyms !== null ? ", after {$latencyms}ms" : '';
         return "An Accredible API request to '{$endpoint}' failed " .
-            "(HTTP status: '{$status}') for user with id '{$this->relateduserid}'. {$error}";
+            "({$statustext}{$latencytext}) for user with id '{$this->relateduserid}'. {$error}";
     }
 }

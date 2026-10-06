@@ -112,8 +112,8 @@ class api_client {
         $url = "{$this->apibase}/sso/generate_link";
 
         $payload = json_encode([
-            // Lowercased to match mod_accredible: recipient lookup is case sensitive,
-            // and a mixed-case Moodle email would otherwise look like "no wallet".
+            // Lowercased because recipient lookup is case sensitive, and a mixed-case
+            // Moodle email would otherwise look like "no wallet".
             'recipient_email' => strtolower($email),
             'wallet_view' => true,
             'embed' => $embed,
@@ -130,24 +130,25 @@ class api_client {
             'CURLOPT_TIMEOUT' => self::REQUEST_TIMEOUT,
         ]);
 
+        $starttime = microtime(true);
         $response = $curl->post($url, $payload);
+        $latencyms = (int)round((microtime(true) - $starttime) * 1000);
 
         if ($curl->get_errno() !== 0) {
-            return $this->fail($url, 0, 'transport error: ' . $curl->error);
+            return $this->fail($url, 0, 'transport error: ' . $curl->error, $latencyms);
         }
 
         $info = $curl->get_info();
         $httpcode = isset($info['http_code']) ? (int)$info['http_code'] : 0;
 
-        return $this->classify_response($httpcode, $response, $url);
+        return $this->classify_response($httpcode, $response, $url, $latencyms);
     }
 
     /**
      * Turn an HTTP status and body into an outcome.
      *
      * A 404, or a success with no link, means the email has no wallet - a normal
-     * state, and the one place this deliberately diverges from mod_accredible,
-     * which treats a 404 as a request failure. Anything else that is not a
+     * state, so it is not logged as a request failure. Anything else that is not a
      * success is an operator problem: it is reported as unavailable and logged.
      *
      * A zero status means curl reported no code (transport errors are already
@@ -156,9 +157,10 @@ class api_client {
      * @param int $httpcode HTTP status code
      * @param string $response Raw response body
      * @param string $url The endpoint that was called
+     * @param int|null $latencyms How long the request took, in milliseconds
      * @return wallet_link
      */
-    protected function classify_response($httpcode, $response, $url = '') {
+    protected function classify_response($httpcode, $response, $url = '', $latencyms = null) {
         $decoded = json_decode($response);
         $isjson = json_last_error() === JSON_ERROR_NONE && is_object($decoded);
 
@@ -169,15 +171,15 @@ class api_client {
 
         if ($httpcode !== 0 && ($httpcode < 200 || $httpcode > 299)) {
             $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
-            return $this->fail($url, $httpcode, $message === null ? "HTTP {$httpcode}" : $message);
+            return $this->fail($url, $httpcode, $message === null ? "HTTP {$httpcode}" : $message, $latencyms);
         }
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return $this->fail($url, $httpcode, 'invalid json response');
+            return $this->fail($url, $httpcode, 'invalid json response', $latencyms);
         }
 
         if (empty($decoded) || !is_object($decoded)) {
-            return $this->fail($url, $httpcode, 'unexpected response format');
+            return $this->fail($url, $httpcode, 'unexpected response format', $latencyms);
         }
 
         if (empty($decoded->link)) {
@@ -192,8 +194,7 @@ class api_client {
     /**
      * Turn an error response body into a message, or null if it carries none.
      *
-     * The shapes handled here mirror \mod_accredible\apirest\apirest::normalize_error()
-     * so both plugins report the same API errors identically.
+     * Covers each error body shape the Accredible API is known to return.
      *
      * @param \stdClass $response Decoded API response
      * @param int $httpcode HTTP status code
@@ -246,15 +247,16 @@ class api_client {
     /**
      * Record a failed request and describe it as unavailable.
      *
-     * Logging lives here rather than in the block so the endpoint and status are
-     * known at the point of failure, matching how mod_accredible reports it.
+     * Logging lives here rather than in the block so the endpoint, status and
+     * timing are known at the point of failure.
      *
      * @param string $url The endpoint that was called
      * @param int $httpcode HTTP status code, 0 when curl reported none
      * @param string $detail What went wrong
+     * @param int|null $latencyms How long the request took, in milliseconds
      * @return wallet_link
      */
-    protected function fail($url, $httpcode, $detail) {
+    protected function fail($url, $httpcode, $detail, $latencyms = null) {
         global $USER;
 
         api_request_failed::create([
@@ -264,6 +266,7 @@ class api_client {
                 'endpoint' => $url,
                 'http_status' => $httpcode ?: null,
                 'error' => $detail,
+                'latencyms' => $latencyms,
             ],
         ])->trigger();
 
