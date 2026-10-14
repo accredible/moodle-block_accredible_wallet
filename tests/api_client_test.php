@@ -442,6 +442,121 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
+     * Test a host blocked by curl security is logged as no HTTP response, not as bad JSON.
+     *
+     * Core's curl sets no errno for a blocked host: it returns "The URL is blocked."
+     * as the body and leaves the status at 0.
+     *
+     * @covers ::get_wallet_url
+     */
+    public function test_blocked_host_is_unavailable_and_is_logged(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $CFG->curlsecurityblockedhosts = 'api.accredible.com';
+        $result = $this->create_configured_client()->get_wallet_url('test@example.com');
+        // Core's url_blocked event reports the block through debugging().
+        $this->assertDebuggingCalled();
+
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('no HTTP response: The URL is blocked.', $result->get_detail());
+
+        $failures = array_values(array_filter($sink->get_events(), function ($event) {
+            return $event instanceof api_request_failed;
+        }));
+        $this->assertCount(1, $failures);
+        $this->assertNull($failures[0]->other['http_status']);
+    }
+
+    /**
+     * Test what get_wallet_url makes of each response curl can hand back.
+     *
+     * @covers ::get_wallet_url
+     * @dataProvider curl_outcome_provider
+     * @param array $info What curl's get_info() returns
+     * @param int $errno What curl's get_errno() returns
+     * @param string $error curl's error text
+     * @param string $body The response body
+     * @param string $state Expected wallet_link state
+     * @param string $detail Expected detail
+     * @param bool $logged Whether a failure event is expected
+     */
+    public function test_get_wallet_url_classifies_curl_outcomes(
+        array $info,
+        int $errno,
+        string $error,
+        string $body,
+        string $state,
+        string $detail,
+        bool $logged
+    ): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->create_client_with_curl($info, $errno, $error, $body)->get_wallet_url('test@example.com');
+
+        $this->assertEquals($state, $result->get_state());
+        $this->assertEquals($detail, $result->get_detail());
+        $this->assertCount($logged ? 1 : 0, $sink->get_events());
+    }
+
+    /**
+     * Responses curl can hand back, and the outcome each one produces.
+     *
+     * @return array
+     */
+    public static function curl_outcome_provider(): array {
+        $unavailable = wallet_link::STATE_UNAVAILABLE;
+        $nowallet = wallet_link::STATE_NO_WALLET;
+
+        return [
+            'transport error' => [
+                [], 28, 'Operation timed out', '', $unavailable, 'no HTTP response: Operation timed out', true,
+            ],
+            'zero status without errno' => [
+                [], 0, '', 'The URL is blocked.', $unavailable, 'no HTTP response: blocked by curl security', true,
+            ],
+            'server error' => [
+                ['http_code' => 503], 0, '', '{"message":"Service unavailable"}', $unavailable, 'Service unavailable', true,
+            ],
+            '404 with an api error body' => [
+                ['http_code' => 404], 0, '', '{"success":false,"data":"Recipient not found"}', $nowallet,
+                'Recipient not found', false,
+            ],
+            '404 page that is not json' => [
+                ['http_code' => 404], 0, '', '<html>Not Found</html>', $unavailable, 'HTTP 404', true,
+            ],
+            '404 with json in no known error shape' => [
+                ['http_code' => 404], 0, '', '{"path":"/sso/generate_link"}', $unavailable, 'HTTP 404', true,
+            ],
+            'json list instead of an object' => [
+                ['http_code' => 200], 0, '', '["https://example.com/wallet"]', $unavailable,
+                'unexpected response format', true,
+            ],
+            'json string instead of an object' => [
+                ['http_code' => 200], 0, '', '"https://example.com/wallet"', $unavailable,
+                'unexpected response format', true,
+            ],
+        ];
+    }
+
+    /**
+     * Test a long error message is capped before it is logged.
+     *
+     * @covers ::fail
+     */
+    public function test_failure_detail_is_capped(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->classify(500, json_encode(['message' => str_repeat('x', 1000)]));
+
+        $this->assertEquals(api_client::DETAIL_MAX_LENGTH, \core_text::strlen($result->get_detail()));
+        $this->assertEquals(api_client::DETAIL_MAX_LENGTH, \core_text::strlen($sink->get_events()[0]->other['error']));
+    }
+
+    /**
      * Test the error shapes the API is known to return.
      *
      * @covers ::normalize_error
@@ -466,6 +581,11 @@ final class api_client_test extends advanced_testcase {
             'errors keyed by field' => ['{"errors":{"email":["is invalid","is required"]}}', 'email: is invalid, is required'],
             'errors as list' => ['{"errors":["recipient not found"]}', 'recipient not found'],
             'message field' => ['{"message":"bad request"}', 'bad request'],
+            'message as object' => ['{"message":{"code":1}}', '{"code":1}'],
+            'data as list' => ['{"success":false,"data":["a","b"]}', '["a","b"]'],
+            'errors list with object' => ['{"errors":[{"code":1}]}', '{"code":1}'],
+            'errors keyed by field with object' => ['{"errors":{"email":{"code":1}}}', 'email: {"code":1}'],
+            'errors keyed by field with nested list' => ['{"errors":{"email":[["a"]]}}', 'email: ["a"]'],
         ];
     }
 
@@ -496,6 +616,38 @@ final class api_client_test extends advanced_testcase {
         $property->setAccessible(true);
 
         return $property->getValue($client);
+    }
+
+    /**
+     * Build a configured client whose curl returns a fixed outcome.
+     *
+     * @param array $info What curl's get_info() returns
+     * @param int $errno What curl's get_errno() returns
+     * @param string $error curl's error text
+     * @param string $body The response body
+     * @return api_client
+     */
+    private function create_client_with_curl(array $info, int $errno, string $error, string $body): api_client {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
+        $curl = $this->getMockBuilder(\curl::class)
+            ->onlyMethods(['post', 'get_info', 'get_errno'])
+            ->getMock();
+        $curl->method('post')->willReturn($body);
+        $curl->method('get_info')->willReturn($info);
+        $curl->method('get_errno')->willReturn($errno);
+        $curl->error = $error;
+
+        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
+        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
+
+        $client = $this->getMockBuilder(api_client::class)
+            ->onlyMethods(['create_curl'])
+            ->getMock();
+        $client->method('create_curl')->willReturn($curl);
+
+        return $client;
     }
 
     /**

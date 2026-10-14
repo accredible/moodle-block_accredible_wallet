@@ -201,6 +201,27 @@ final class block_accredible_wallet_test extends advanced_testcase {
     }
 
     /**
+     * Test a client that throws still leaves the page with the unavailable message.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_survives_a_client_exception(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $client = $this->getMockBuilder(api_client::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['get_wallet_url'])
+            ->getMock();
+        $client->method('get_wallet_url')->willThrowException(new \RuntimeException('boom'));
+
+        $content = $this->create_block_with_client($client)->get_content();
+
+        $this->assertEquals(get_string('unavailable', 'block_accredible_wallet'), $content->text);
+        $this->assertStringNotContainsString('boom', $content->text);
+    }
+
+    /**
      * Test guests are told they cannot view the block and no API call is made.
      *
      * @covers ::get_content
@@ -259,6 +280,16 @@ final class block_accredible_wallet_test extends advanced_testcase {
             ->getMock();
         $client->method('get_wallet_url')->willReturn($result);
 
+        return $this->create_block_with_client($client);
+    }
+
+    /**
+     * Build a block that uses the given API client.
+     *
+     * @param api_client $client The client the block uses
+     * @return block_accredible_wallet
+     */
+    private function create_block_with_client(api_client $client): block_accredible_wallet {
         $block = $this->getMockBuilder(block_accredible_wallet::class)
             ->onlyMethods(['get_client'])
             ->getMock();
