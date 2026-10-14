@@ -41,6 +41,17 @@ use core_privacy\tests\provider_testcase;
  */
 final class provider_test extends provider_testcase {
     /**
+     * The provider implements every interface core requires of it.
+     *
+     * Core's own compliance check across all providers does not run under moodle-plugin-ci.
+     */
+    public function test_component_is_compliant(): void {
+        $manager = new \core_privacy\manager();
+
+        $this->assertTrue($manager->component_is_compliant('block_accredible_wallet'));
+    }
+
+    /**
      * The metadata declares the email address sent to Accredible, and nothing else.
      */
     public function test_get_metadata(): void {

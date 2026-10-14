@@ -44,6 +44,19 @@ class api_client {
     /** @var int Seconds to wait for the whole request. */
     const REQUEST_TIMEOUT = 10;
 
+    /**
+     * @var string What the endpoint setting accepts: blank, or an https URL with no whitespace.
+     *
+     * The API key is sent to this endpoint, so plain http is refused. Core only treats a
+     * setting's paramtype as a regex when it ends in "/", so there are no trailing
+     * modifiers: (?i:) makes the scheme case insensitive, and \z, unlike $, does not
+     * match before a final newline.
+     */
+    const ENDPOINT_PATTERN = '/^(?:(?i:https):\/\/\S+)?\z/';
+
+    /** @var int Longest failure detail, in characters, that is logged. */
+    const DETAIL_MAX_LENGTH = 255;
+
     /** @var string API base URL */
     private $apibase;
 
@@ -55,35 +68,48 @@ class api_client {
      * Reads API configuration from Moodle config.
      */
     public function __construct() {
-        global $CFG;
-
-        // Get API configuration from block settings.
+        // The block's own settings win. Blank ones are resolved at request time, so a
+        // change to mod_accredible's key or region reaches the block straight away.
         $apikey = get_config('block_accredible_wallet', 'apikey');
         $apibase = get_config('block_accredible_wallet', 'endpoint');
 
-        // Fallback to mod_accredible settings if block settings are empty.
-        if (empty($apikey) || empty($apibase)) {
-            $modconfig = get_config('mod_accredible');
-
-            if (!empty($modconfig)) {
-                // The mod_accredible plugin keeps its API key and region in core config ($CFG), not
-                // in its plugin config. They are read here only as a fallback, never written.
-                $modconfig->accredibleapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
-                $modconfig->iseu = isset($CFG->is_eu) ? $CFG->is_eu : false;
-            }
-
-            if (empty($apikey) && !empty($modconfig->accredibleapikey)) {
-                $apikey = $modconfig->accredibleapikey;
-            }
-            if (empty($apibase)) {
-                $apibase = isset($modconfig->iseu) && $modconfig->iseu
-                    ? 'https://eu.api.accredible.com/v1'
-                    : 'https://api.accredible.com/v1';
-            }
+        if (empty($apikey)) {
+            $apikey = self::inherited_api_key();
+        }
+        if (empty($apibase)) {
+            $apibase = self::inherited_endpoint();
         }
 
         $this->apibase = empty($apibase) ? '' : rtrim($apibase, '/');
         $this->apikey = empty($apikey) ? '' : $apikey;
+    }
+
+    /**
+     * The API key used when the block's own setting is blank.
+     *
+     * The mod_accredible plugin keeps its API key in core config ($CFG), not in its
+     * plugin config. It is only ever read here, never written or copied.
+     *
+     * @return string The mod_accredible API key, or an empty string if there is none
+     */
+    public static function inherited_api_key() {
+        global $CFG;
+
+        return empty($CFG->accredible_api_key) ? '' : (string)$CFG->accredible_api_key;
+    }
+
+    /**
+     * The endpoint used when the block's own setting is blank.
+     *
+     * Follows the region mod_accredible is configured for, which it also keeps in
+     * core config, and defaults to the US endpoint when no region is set.
+     *
+     * @return string The API base URL
+     */
+    public static function inherited_endpoint() {
+        global $CFG;
+
+        return empty($CFG->is_eu) ? 'https://api.accredible.com/v1' : 'https://eu.api.accredible.com/v1';
     }
 
     /**
@@ -136,12 +162,15 @@ class api_client {
         $response = $curl->post($url, $payload);
         $latencyms = (int)round((microtime(true) - $starttime) * 1000);
 
-        if ($curl->get_errno() !== 0) {
-            return $this->fail($url, 0, 'transport error: ' . $curl->error, $latencyms);
-        }
-
         $info = $curl->get_info();
         $httpcode = isset($info['http_code']) ? (int)$info['http_code'] : 0;
+
+        // A host blocked by curl security sets no errno, only a zero status and a
+        // "The URL is blocked." body, so a zero status is a transport failure too.
+        if ($curl->get_errno() !== 0 || $httpcode === 0) {
+            $reason = $curl->error ?: 'blocked by curl security';
+            return $this->fail($url, 0, 'no HTTP response: ' . $reason, $latencyms);
+        }
 
         return $this->classify_response($httpcode, $response, $url, $latencyms);
     }
@@ -149,12 +178,11 @@ class api_client {
     /**
      * Turn an HTTP status and body into an outcome.
      *
-     * A 404, or a success with no link, means the email has no wallet - a normal
-     * state, so it is not logged as a request failure. Anything else that is not a
-     * success is an operator problem: it is reported as unavailable and logged.
-     *
-     * A zero status means curl reported no code (transport errors are already
-     * handled by the caller), so fall through and judge the body instead.
+     * A 404 carrying one of the API's error bodies, or a success with no link, means
+     * the email has no wallet - a normal state, so it is not logged as a request
+     * failure. A 404 without one is more likely a wrong endpoint or a proxy page, so
+     * it is treated like anything else that is not a success: an operator problem,
+     * reported as unavailable and logged.
      *
      * @param int $httpcode HTTP status code
      * @param string $response Raw response body
@@ -166,13 +194,11 @@ class api_client {
         $decoded = json_decode($response);
         $isjson = json_last_error() === JSON_ERROR_NONE && is_object($decoded);
 
-        if ($httpcode === 404) {
+        if ($httpcode < 200 || $httpcode > 299) {
             $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
-            return wallet_link::no_wallet($message === null ? 'http 404' : $message);
-        }
-
-        if ($httpcode !== 0 && ($httpcode < 200 || $httpcode > 299)) {
-            $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
+            if ($httpcode === 404 && $message !== null) {
+                return wallet_link::no_wallet($message);
+            }
             return $this->fail($url, $httpcode, $message === null ? "HTTP {$httpcode}" : $message, $latencyms);
         }
 
@@ -206,7 +232,9 @@ class api_client {
      * @return bool True for a well-formed https URL with a host
      */
     public static function is_safe_link($link) {
-        if (!is_string($link) || clean_param($link, PARAM_URL) !== $link) {
+        // The trim check matters: the $ in core's URL pattern also matches before a
+        // final newline, so "https://example.com/x\n" would otherwise pass.
+        if (!is_string($link) || trim($link) !== $link || clean_param($link, PARAM_URL) !== $link) {
             return false;
         }
 
@@ -219,7 +247,9 @@ class api_client {
     /**
      * Turn an error response body into a message, or null if it carries none.
      *
-     * Covers each error body shape the Accredible API is known to return.
+     * Covers each error body shape the Accredible API is known to return. Values
+     * that are not scalars are JSON encoded rather than cast, so an unusual body
+     * still produces a message instead of an error.
      *
      * @param \stdClass $response Decoded API response
      * @param int $httpcode HTTP status code
@@ -232,7 +262,7 @@ class api_client {
 
         // Shape: a success flag with a data message (HTTP 401, 404).
         if (isset($response->success) && $response->success === false && isset($response->data)) {
-            return (string)$response->data;
+            return self::to_text($response->data);
         }
 
         // Shape: a single error string under "error" (e.g. the SSO endpoints).
@@ -249,7 +279,10 @@ class api_client {
         if (isset($response->errors) && is_object($response->errors)) {
             $parts = [];
             foreach ($response->errors as $field => $messages) {
-                $parts[] = is_array($messages) ? "{$field}: " . implode(', ', $messages) : "{$field}: {$messages}";
+                $text = is_array($messages)
+                    ? implode(', ', array_map([self::class, 'to_text'], $messages))
+                    : self::to_text($messages);
+                $parts[] = "{$field}: {$text}";
             }
             if ($parts) {
                 return implode('; ', $parts);
@@ -258,15 +291,25 @@ class api_client {
 
         // Shape: errors as a plain list of messages.
         if (isset($response->errors) && is_array($response->errors)) {
-            return implode('; ', $response->errors);
+            return implode('; ', array_map([self::class, 'to_text'], $response->errors));
         }
 
         // Shape: code, message and status fields (HTTP 400).
         if (isset($response->message)) {
-            return (string)$response->message;
+            return self::to_text($response->message);
         }
 
         return null;
+    }
+
+    /**
+     * Turn a value from an error body into text.
+     *
+     * @param mixed $value A value from a decoded response
+     * @return string
+     */
+    private static function to_text($value) {
+        return is_scalar($value) ? (string)$value : json_encode($value);
     }
 
     /**
@@ -283,6 +326,10 @@ class api_client {
      */
     protected function fail($url, $httpcode, $detail, $latencyms = null) {
         global $USER;
+
+        // The detail can be any text the API sent back, so a large error page is
+        // capped before it reaches the log store.
+        $detail = \core_text::substr($detail, 0, self::DETAIL_MAX_LENGTH);
 
         api_request_failed::create([
             'context' => \context_system::instance(),
@@ -306,6 +353,12 @@ class api_client {
      * @return \curl
      */
     protected function create_curl() {
+        global $CFG;
+
+        // The curl class lives in filelib.php, which not every entry point loads
+        // (CLI scripts, for one). Without it the block falls back to "unavailable".
+        require_once($CFG->libdir . '/filelib.php');
+
         return new \curl();
     }
 }

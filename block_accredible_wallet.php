@@ -85,8 +85,10 @@ class block_accredible_wallet extends block_base {
             return $this->content;
         }
 
-        // Nothing to show for guests, or for accounts we cannot identify to the API.
-        // This is not an error state, so the block stays silent and hides itself.
+        // Guests normally stop at the capability check above, because the guest role
+        // has the view capability prevented. These checks are a safety net for sites
+        // that grant it anyway, and for accounts we cannot identify to the API: the
+        // block shows nothing for them, since that is not an error state.
         if (!isloggedin() || isguestuser() || empty($USER->email)) {
             return $this->content;
         }
@@ -171,7 +173,7 @@ class block_accredible_wallet extends block_base {
         $iframeheight = self::IFRAME_HEIGHT_DEFAULT;
         if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
             $configured = (int)$this->config->iframeheight;
-            if ($configured >= self::IFRAME_HEIGHT_MIN && $configured <= self::IFRAME_HEIGHT_MAX) {
+            if (self::is_valid_iframe_height($configured)) {
                 $iframeheight = $configured;
             }
         }
@@ -184,6 +186,16 @@ class block_accredible_wallet extends block_base {
         ]);
 
         return html_writer::div($iframe, 'accredible-wallet-iframe-container');
+    }
+
+    /**
+     * Whether an iframe height is within the range an instance may set.
+     *
+     * @param int $height Height in pixels
+     * @return bool
+     */
+    public static function is_valid_iframe_height(int $height): bool {
+        return $height >= self::IFRAME_HEIGHT_MIN && $height <= self::IFRAME_HEIGHT_MAX;
     }
 
     /**

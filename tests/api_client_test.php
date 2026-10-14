@@ -35,12 +35,11 @@ use block_accredible_wallet\local\wallet_link;
  * @package    block_accredible_wallet
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_accredible_wallet\local\api_client
  */
 final class api_client_test extends advanced_testcase {
     /**
      * Test constructor with block configuration.
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_block_config(): void {
         $this->resetAfterTest();
@@ -64,8 +63,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with endpoint that has trailing slash.
-     *
-     * @covers ::__construct
      */
     public function test_constructor_removes_trailing_slash(): void {
         $this->resetAfterTest();
@@ -84,8 +81,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with mod_accredible fallback (non-EU).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_mod_accredible_fallback_non_eu(): void {
         global $CFG;
@@ -113,8 +108,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with mod_accredible fallback (EU).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_mod_accredible_fallback_eu(): void {
         global $CFG;
@@ -142,8 +135,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with partial mod_accredible fallback (only API key).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_partial_mod_accredible_fallback(): void {
         global $CFG;
@@ -172,9 +163,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test the client reports itself unconfigured instead of throwing.
-     *
-     * @covers ::is_configured
-     * @covers ::get_wallet_url
      */
     public function test_not_configured_when_config_missing(): void {
         $this->resetAfterTest();
@@ -198,9 +186,79 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
-     * Test get_wallet_url with successful response.
+     * Test a blank block key follows mod_accredible's key when it changes.
      *
-     * @covers ::get_wallet_url
+     * The key is resolved on every request rather than copied, so rotating it in
+     * mod_accredible reaches the block without touching the block's settings.
+     */
+    public function test_blank_key_follows_changed_mod_accredible_key(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        set_config('apikey', '', 'block_accredible_wallet');
+        set_config('endpoint', '', 'block_accredible_wallet');
+
+        $CFG->accredible_api_key = 'old_mod_key';
+        $this->assertEquals('old_mod_key', $this->resolved_api_key(new api_client()));
+
+        $CFG->accredible_api_key = 'rotated_mod_key';
+        $this->assertEquals('rotated_mod_key', $this->resolved_api_key(new api_client()));
+    }
+
+    /**
+     * Test the inherited key and endpoint follow mod_accredible, and default without it.
+     */
+    public function test_inherited_settings(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        unset($CFG->accredible_api_key, $CFG->is_eu);
+        $this->assertEquals('', api_client::inherited_api_key());
+        $this->assertEquals('https://api.accredible.com/v1', api_client::inherited_endpoint());
+
+        $CFG->accredible_api_key = 'mod_api_key_456';
+        $CFG->is_eu = true;
+        $this->assertEquals('mod_api_key_456', api_client::inherited_api_key());
+        $this->assertEquals('https://eu.api.accredible.com/v1', api_client::inherited_endpoint());
+    }
+
+    /**
+     * Test the endpoint setting only accepts blank or an https URL.
+     *
+     * @dataProvider endpoint_setting_provider
+     * @param string $value The value an admin enters
+     * @param bool $accepted Whether the setting saves it
+     */
+    public function test_endpoint_setting_only_accepts_https(string $value, bool $accepted): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+
+        $setting = new \admin_setting_configtext('block_accredible_wallet/endpoint', '', '', '', api_client::ENDPOINT_PATTERN);
+
+        $this->assertSame($accepted, $setting->validate($value) === true);
+    }
+
+    /**
+     * Endpoint values and whether the setting accepts each.
+     *
+     * @return array
+     */
+    public static function endpoint_setting_provider(): array {
+        return [
+            'blank' => ['', true],
+            'https' => ['https://api.accredible.com/v1', true],
+            'uppercase scheme' => ['HTTPS://api.accredible.com/v1', true],
+            'plain http' => ['http://api.accredible.com/v1', false],
+            'no scheme' => ['api.accredible.com/v1', false],
+            'scheme only' => ['https://', false],
+            'contains a space' => ['https://api.accredible.com/v1 extra', false],
+            'trailing newline' => ["https://api.accredible.com/v1\n", false],
+            'leading space' => [' https://api.accredible.com/v1', false],
+        ];
+    }
+
+    /**
+     * Test get_wallet_url with successful response.
      */
     public function test_get_wallet_url_success(): void {
         $this->resetAfterTest();
@@ -222,7 +280,6 @@ final class api_client_test extends advanced_testcase {
     /**
      * Test a link that is not a well-formed https URL is never rendered, and is logged.
      *
-     * @covers ::classify_response
      * @dataProvider unsafe_link_provider
      * @param mixed $link The link the API returned
      */
@@ -251,13 +308,19 @@ final class api_client_test extends advanced_testcase {
             'relative path' => ['/wallet/sso-link'],
             'protocol relative' => ['//example.com/wallet/sso-link'],
             'not a string' => [['https://example.com']],
+            'number' => [123],
+            'numeric string' => ['123'],
+            'no host' => ['https:///x'],
+            'scheme only' => ['https://'],
+            'credentials in the url' => ['https://user:pw@example.com/'],
+            'ftp scheme' => ['ftp://example.com/'],
+            'leading space' => [' https://example.com/wallet/sso-link'],
+            'trailing newline' => ["https://example.com/wallet/sso-link\n"],
         ];
     }
 
     /**
      * Test is_safe_link accepts https URLs, including query strings.
-     *
-     * @covers ::is_safe_link
      */
     public function test_is_safe_link_accepts_https(): void {
         $this->assertTrue(api_client::is_safe_link('https://example.com/wallet/sso-link'));
@@ -266,8 +329,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a response without a link is reported as no wallet, not as an error.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_no_wallet_when_link_absent(): void {
         $this->resetAfterTest();
@@ -285,8 +346,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a user with no email address never reaches the API.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_no_wallet_without_email(): void {
         $this->resetAfterTest();
@@ -300,8 +359,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test get_wallet_url reports invalid JSON as unavailable.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_unavailable_on_invalid_json(): void {
         $this->resetAfterTest();
@@ -326,8 +383,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test get_wallet_url reports an empty response as unavailable.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_unavailable_on_empty_response(): void {
         $this->resetAfterTest();
@@ -348,8 +403,6 @@ final class api_client_test extends advanced_testcase {
      *
      * This is the state that used to surface as a configuration error; a user
      * with no wallet is ordinary operation, so nothing is logged.
-     *
-     * @covers ::classify_response
      */
     public function test_404_is_no_wallet_and_is_not_logged(): void {
         $this->resetAfterTest();
@@ -365,8 +418,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a server error is reported as unavailable and logged.
-     *
-     * @covers ::classify_response
      */
     public function test_server_error_is_unavailable_and_is_logged(): void {
         $this->resetAfterTest();
@@ -386,8 +437,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test rejected credentials are reported as unavailable, not as a missing wallet.
-     *
-     * @covers ::classify_response
      */
     public function test_rejected_credentials_are_unavailable(): void {
         $this->resetAfterTest();
@@ -400,9 +449,118 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
+     * Test a host blocked by curl security is logged as no HTTP response, not as bad JSON.
+     *
+     * Core's curl sets no errno for a blocked host: it returns "The URL is blocked."
+     * as the body and leaves the status at 0.
+     */
+    public function test_blocked_host_is_unavailable_and_is_logged(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $CFG->curlsecurityblockedhosts = 'api.accredible.com';
+        $result = $this->create_configured_client()->get_wallet_url('test@example.com');
+        // Core's url_blocked event reports the block through debugging().
+        $this->assertDebuggingCalled();
+
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('no HTTP response: The URL is blocked.', $result->get_detail());
+
+        $failures = array_values(array_filter($sink->get_events(), function ($event) {
+            return $event instanceof api_request_failed;
+        }));
+        $this->assertCount(1, $failures);
+        $this->assertNull($failures[0]->other['http_status']);
+    }
+
+    /**
+     * Test what get_wallet_url makes of each response curl can hand back.
+     *
+     * @dataProvider curl_outcome_provider
+     * @param array $info What curl's get_info() returns
+     * @param int $errno What curl's get_errno() returns
+     * @param string $error curl's error text
+     * @param string $body The response body
+     * @param string $state Expected wallet_link state
+     * @param string $detail Expected detail
+     * @param bool $logged Whether a failure event is expected
+     */
+    public function test_get_wallet_url_classifies_curl_outcomes(
+        array $info,
+        int $errno,
+        string $error,
+        string $body,
+        string $state,
+        string $detail,
+        bool $logged
+    ): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->create_client_with_curl($info, $errno, $error, $body)->get_wallet_url('test@example.com');
+
+        $this->assertEquals($state, $result->get_state());
+        $this->assertEquals($detail, $result->get_detail());
+        $this->assertCount($logged ? 1 : 0, $sink->get_events());
+    }
+
+    /**
+     * Responses curl can hand back, and the outcome each one produces.
+     *
+     * @return array
+     */
+    public static function curl_outcome_provider(): array {
+        $unavailable = wallet_link::STATE_UNAVAILABLE;
+        $nowallet = wallet_link::STATE_NO_WALLET;
+
+        return [
+            'transport error' => [
+                [], 28, 'Operation timed out', '', $unavailable, 'no HTTP response: Operation timed out', true,
+            ],
+            'zero status without errno' => [
+                [], 0, '', 'The URL is blocked.', $unavailable, 'no HTTP response: blocked by curl security', true,
+            ],
+            'server error' => [
+                ['http_code' => 503], 0, '', '{"message":"Service unavailable"}', $unavailable, 'Service unavailable', true,
+            ],
+            '404 with an api error body' => [
+                ['http_code' => 404], 0, '', '{"success":false,"data":"Recipient not found"}', $nowallet,
+                'Recipient not found', false,
+            ],
+            '404 page that is not json' => [
+                ['http_code' => 404], 0, '', '<html>Not Found</html>', $unavailable, 'HTTP 404', true,
+            ],
+            '404 with json in no known error shape' => [
+                ['http_code' => 404], 0, '', '{"path":"/sso/generate_link"}', $unavailable, 'HTTP 404', true,
+            ],
+            'json list instead of an object' => [
+                ['http_code' => 200], 0, '', '["https://example.com/wallet"]', $unavailable,
+                'unexpected response format', true,
+            ],
+            'json string instead of an object' => [
+                ['http_code' => 200], 0, '', '"https://example.com/wallet"', $unavailable,
+                'unexpected response format', true,
+            ],
+        ];
+    }
+
+    /**
+     * Test a long error message is capped before it is logged.
+     */
+    public function test_failure_detail_is_capped(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->classify(500, json_encode(['message' => str_repeat('x', 1000)]));
+
+        $this->assertEquals(api_client::DETAIL_MAX_LENGTH, \core_text::strlen($result->get_detail()));
+        $this->assertEquals(api_client::DETAIL_MAX_LENGTH, \core_text::strlen($sink->get_events()[0]->other['error']));
+    }
+
+    /**
      * Test the error shapes the API is known to return.
      *
-     * @covers ::normalize_error
      * @dataProvider error_shape_provider
      * @param string $body Raw response body
      * @param string $expected Expected message
@@ -424,6 +582,11 @@ final class api_client_test extends advanced_testcase {
             'errors keyed by field' => ['{"errors":{"email":["is invalid","is required"]}}', 'email: is invalid, is required'],
             'errors as list' => ['{"errors":["recipient not found"]}', 'recipient not found'],
             'message field' => ['{"message":"bad request"}', 'bad request'],
+            'message as object' => ['{"message":{"code":1}}', '{"code":1}'],
+            'data as list' => ['{"success":false,"data":["a","b"]}', '["a","b"]'],
+            'errors list with object' => ['{"errors":[{"code":1}]}', '{"code":1}'],
+            'errors keyed by field with object' => ['{"errors":{"email":{"code":1}}}', 'email: {"code":1}'],
+            'errors keyed by field with nested list' => ['{"errors":{"email":[["a"]]}}', 'email: ["a"]'],
         ];
     }
 
@@ -441,6 +604,51 @@ final class api_client_test extends advanced_testcase {
         $url = 'https://api.accredible.com/v1/sso/generate_link';
 
         return $method->invoke($this->create_configured_client(), $httpcode, $body, $url);
+    }
+
+    /**
+     * Read the API key a client resolved.
+     *
+     * @param api_client $client The client
+     * @return string
+     */
+    private function resolved_api_key(api_client $client): string {
+        $property = new \ReflectionProperty(api_client::class, 'apikey');
+        $property->setAccessible(true);
+
+        return $property->getValue($client);
+    }
+
+    /**
+     * Build a configured client whose curl returns a fixed outcome.
+     *
+     * @param array $info What curl's get_info() returns
+     * @param int $errno What curl's get_errno() returns
+     * @param string $error curl's error text
+     * @param string $body The response body
+     * @return api_client
+     */
+    private function create_client_with_curl(array $info, int $errno, string $error, string $body): api_client {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
+        $curl = $this->getMockBuilder(\curl::class)
+            ->onlyMethods(['post', 'get_info', 'get_errno'])
+            ->getMock();
+        $curl->method('post')->willReturn($body);
+        $curl->method('get_info')->willReturn($info);
+        $curl->method('get_errno')->willReturn($errno);
+        $curl->error = $error;
+
+        set_config('apikey', 'test_api_key', 'block_accredible_wallet');
+        set_config('endpoint', 'https://api.accredible.com/v1', 'block_accredible_wallet');
+
+        $client = $this->getMockBuilder(api_client::class)
+            ->onlyMethods(['create_curl'])
+            ->getMock();
+        $client->method('create_curl')->willReturn($curl);
+
+        return $client;
     }
 
     /**

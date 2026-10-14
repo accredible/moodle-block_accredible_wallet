@@ -1,0 +1,55 @@
+name: Release
+
+# Builds the installable plugin ZIP for a version tag and attaches it to a GitHub release.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The tag must name the release in version.php, so the ZIP and the
+      # plugin it installs always agree on their version.
+      - name: Check the tag matches version.php
+        run: |
+          release=$(sed -n "s/^\$plugin->release *= *'\(.*\)';.*/\1/p" version.php)
+          if [ "v${release}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version.php release ${release}"
+            exit 1
+          fi
+
+      # Moodle expects a single top-level folder named after the plugin. git archive
+      # leaves out everything marked export-ignore in .gitattributes.
+      - name: Build the plugin ZIP
+        run: |
+          git archive --format=zip --prefix=accredible_wallet/ \
+            -o "block_accredible_wallet_${GITHUB_REF_NAME}.zip" "${GITHUB_REF_NAME}"
+          unzip -l "block_accredible_wallet_${GITHUB_REF_NAME}.zip"
+
+      # The release notes are this version's section of CHANGES.md.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## " v "( |$)" { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGES.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGES.md has no section for ${version}"
+            exit 1
+          fi
+          gh release create "${GITHUB_REF_NAME}" "block_accredible_wallet_${GITHUB_REF_NAME}.zip" \
+            --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag

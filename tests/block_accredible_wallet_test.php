@@ -38,6 +38,7 @@ use block_accredible_wallet\local\wallet_link;
  * @package    block_accredible_wallet
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_accredible_wallet
  */
 final class block_accredible_wallet_test extends advanced_testcase {
     public static function setUpBeforeClass(): void {
@@ -47,8 +48,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
     }
     /**
      * Test a resolved link is rendered as a button.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_renders_button_for_resolved_link(): void {
         $this->resetAfterTest();
@@ -65,8 +64,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
     /**
      * Test a resolved link is rendered as an iframe in embed mode.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_renders_iframe_in_embed_mode(): void {
         $this->resetAfterTest();
@@ -84,7 +81,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
     /**
      * Test the iframe uses the instance height only when it is within range.
      *
-     * @covers ::get_content
      * @dataProvider iframe_height_provider
      * @param mixed $configured The height saved on the instance
      * @param int $expected The height rendered
@@ -119,9 +115,34 @@ final class block_accredible_wallet_test extends advanced_testcase {
     }
 
     /**
-     * Test a user with no wallet gets an empty block rather than an error.
+     * Test which iframe heights an instance may save.
      *
-     * @covers ::get_content
+     * @dataProvider valid_iframe_height_provider
+     * @param int $height Height in pixels
+     * @param bool $expected Whether it is accepted
+     */
+    public function test_is_valid_iframe_height(int $height, bool $expected): void {
+        $this->assertSame($expected, block_accredible_wallet::is_valid_iframe_height($height));
+    }
+
+    /**
+     * Iframe heights around the edges of the allowed range.
+     *
+     * @return array
+     */
+    public static function valid_iframe_height_provider(): array {
+        return [
+            'zero' => [0, false],
+            'just below the minimum' => [199, false],
+            'minimum' => [200, true],
+            'default' => [600, true],
+            'maximum' => [3000, true],
+            'just above the maximum' => [3001, false],
+        ];
+    }
+
+    /**
+     * Test a user with no wallet gets an empty block rather than an error.
      */
     public function test_get_content_is_empty_when_user_has_no_wallet(): void {
         $this->resetAfterTest();
@@ -139,8 +160,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
     /**
      * Test the no wallet message is shown when the instance opts into it.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_shows_empty_state_when_configured(): void {
         $this->resetAfterTest();
@@ -156,8 +175,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
     /**
      * Test the missing configuration notice only reaches site administrators.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_shows_config_notice_to_admins_only(): void {
         $this->resetAfterTest();
@@ -180,8 +197,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
     /**
      * Test an API failure shows a generic message and leaks no detail.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_hides_failure_detail_from_viewer(): void {
         $this->resetAfterTest();
@@ -201,9 +216,26 @@ final class block_accredible_wallet_test extends advanced_testcase {
     }
 
     /**
+     * Test a client that throws still leaves the page with the unavailable message.
+     */
+    public function test_get_content_survives_a_client_exception(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $client = $this->getMockBuilder(api_client::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['get_wallet_url'])
+            ->getMock();
+        $client->method('get_wallet_url')->willThrowException(new \RuntimeException('boom'));
+
+        $content = $this->create_block_with_client($client)->get_content();
+
+        $this->assertEquals(get_string('unavailable', 'block_accredible_wallet'), $content->text);
+        $this->assertStringNotContainsString('boom', $content->text);
+    }
+
+    /**
      * Test guests are told they cannot view the block and no API call is made.
-     *
-     * @covers ::get_content
      */
     public function test_get_content_denies_guests(): void {
         $this->resetAfterTest();
@@ -217,8 +249,6 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
     /**
      * Test the can_block_be_added method.
-     *
-     * @covers ::can_block_be_added
      */
     public function test_can_block_be_added(): void {
         $this->resetAfterTest();
@@ -259,6 +289,16 @@ final class block_accredible_wallet_test extends advanced_testcase {
             ->getMock();
         $client->method('get_wallet_url')->willReturn($result);
 
+        return $this->create_block_with_client($client);
+    }
+
+    /**
+     * Build a block that uses the given API client.
+     *
+     * @param api_client $client The client the block uses
+     * @return block_accredible_wallet
+     */
+    private function create_block_with_client(api_client $client): block_accredible_wallet {
         $block = $this->getMockBuilder(block_accredible_wallet::class)
             ->onlyMethods(['get_client'])
             ->getMock();

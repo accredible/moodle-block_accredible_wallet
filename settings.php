@@ -22,41 +22,59 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use block_accredible_wallet\local\api_client;
+
 defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
-    global $CFG;
+    // Both defaults are blank on purpose. A blank setting is resolved from mod_accredible on
+    // every request, so changing its key or region also changes what the block uses. A default
+    // copied from it would be saved at install and then silently go stale.
 
-    // The mod_accredible plugin keeps its API key and region in core config ($CFG), not in its own
-    // plugin config, so that is the only place to read them. They are used read-only,
-    // as defaults for the fields below, and this plugin never writes to them.
-    $defaultapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
+    // Each description is one short sentence. Secondary detail, such as what a blank
+    // setting currently resolves to, goes on a smaller muted line below it. Both are
+    // paragraphs, so the pair keeps the same bottom margin as a plain description.
+    $describe = function (string $text, string $hint = ''): string {
+        if ($hint === '') {
+            return $text;
+        }
+        return html_writer::tag('p', $text, ['class' => 'mb-1']) .
+            html_writer::tag('p', $hint, ['class' => 'text-muted small']);
+    };
 
-    // Set default endpoint, use EU endpoint if mod_accredible is_eu is truthy.
-    $defaultendpoint = isset($CFG->is_eu) && $CFG->is_eu
-        ? 'https://eu.api.accredible.com/v1'
-        : 'https://api.accredible.com/v1';
+    $apikeyhint = '';
+    if (empty(get_config('block_accredible_wallet', 'apikey'))) {
+        $inheritedkey = api_client::inherited_api_key();
+        $apikeyhint = $inheritedkey === ''
+            ? get_string('apikey_inherited_none', 'block_accredible_wallet')
+            : get_string('apikey_inherited', 'block_accredible_wallet', s(substr($inheritedkey, -4)));
+    }
 
-    $settings->add(new admin_setting_configtext(
+    // A secret, so it is masked like a password, with a toggle to reveal it.
+    $settings->add(new admin_setting_configpasswordunmask(
         'block_accredible_wallet/apikey',
         get_string('apikey', 'block_accredible_wallet'),
-        get_string('apikey_desc', 'block_accredible_wallet'),
-        $defaultapikey,
-        PARAM_TEXT
+        $describe(get_string('apikey_desc', 'block_accredible_wallet'), $apikeyhint),
+        ''
     ));
+
+    $endpointhint = '';
+    if (empty(get_config('block_accredible_wallet', 'endpoint'))) {
+        $endpointhint = get_string('endpoint_inherited', 'block_accredible_wallet', s(api_client::inherited_endpoint()));
+    }
 
     $settings->add(new admin_setting_configtext(
         'block_accredible_wallet/endpoint',
         get_string('endpoint', 'block_accredible_wallet'),
-        get_string('endpoint_desc', 'block_accredible_wallet'),
-        $defaultendpoint,
-        PARAM_URL
+        $describe(get_string('endpoint_desc', 'block_accredible_wallet'), $endpointhint),
+        '',
+        api_client::ENDPOINT_PATTERN
     ));
 
     $settings->add(new admin_setting_configcheckbox(
         'block_accredible_wallet/embed',
         get_string('embed', 'block_accredible_wallet'),
-        get_string('embed_desc', 'block_accredible_wallet'),
+        $describe(get_string('embed_desc', 'block_accredible_wallet'), get_string('embed_hint', 'block_accredible_wallet')),
         1
     ));
 }
