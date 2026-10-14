@@ -171,7 +171,7 @@ class block_accredible_wallet extends block_base {
         $iframeheight = self::IFRAME_HEIGHT_DEFAULT;
         if (!empty($this->config->iframeheight) && is_numeric($this->config->iframeheight)) {
             $configured = (int)$this->config->iframeheight;
-            if ($configured >= self::IFRAME_HEIGHT_MIN && $configured <= self::IFRAME_HEIGHT_MAX) {
+            if (self::is_valid_iframe_height($configured)) {
                 $iframeheight = $configured;
             }
         }
@@ -184,6 +184,16 @@ class block_accredible_wallet extends block_base {
         ]);
 
         return html_writer::div($iframe, 'accredible-wallet-iframe-container');
+    }
+
+    /**
+     * Whether an iframe height is within the range an instance may set.
+     *
+     * @param int $height Height in pixels
+     * @return bool
+     */
+    public static function is_valid_iframe_height(int $height): bool {
+        return $height >= self::IFRAME_HEIGHT_MIN && $height <= self::IFRAME_HEIGHT_MAX;
     }
 
     /**

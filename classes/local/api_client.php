@@ -222,7 +222,9 @@ class api_client {
      * @return bool True for a well-formed https URL with a host
      */
     public static function is_safe_link($link) {
-        if (!is_string($link) || clean_param($link, PARAM_URL) !== $link) {
+        // The trim check matters: the $ in core's URL pattern also matches before a
+        // final newline, so "https://example.com/x\n" would otherwise pass.
+        if (!is_string($link) || trim($link) !== $link || clean_param($link, PARAM_URL) !== $link) {
             return false;
         }
 

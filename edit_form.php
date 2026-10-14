@@ -82,7 +82,7 @@ class block_accredible_wallet_edit_form extends block_edit_form {
         $errors = parent::validation($data, $files);
 
         $height = isset($data['config_iframeheight']) ? (int)$data['config_iframeheight'] : 0;
-        if ($height < block_accredible_wallet::IFRAME_HEIGHT_MIN || $height > block_accredible_wallet::IFRAME_HEIGHT_MAX) {
+        if (!block_accredible_wallet::is_valid_iframe_height($height)) {
             $errors['config_iframeheight'] = get_string('iframeheightinvalid', 'block_accredible_wallet', (object)[
                 'min' => block_accredible_wallet::IFRAME_HEIGHT_MIN,
                 'max' => block_accredible_wallet::IFRAME_HEIGHT_MAX,

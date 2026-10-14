@@ -280,6 +280,7 @@ final class api_client_test extends advanced_testcase {
             'credentials in the url' => ['https://user:pw@example.com/'],
             'ftp scheme' => ['ftp://example.com/'],
             'leading space' => [' https://example.com/wallet/sso-link'],
+            'trailing newline' => ["https://example.com/wallet/sso-link\n"],
         ];
     }
 

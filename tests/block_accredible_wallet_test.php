@@ -115,6 +115,33 @@ final class block_accredible_wallet_test extends advanced_testcase {
     }
 
     /**
+     * Test which iframe heights an instance may save.
+     *
+     * @dataProvider valid_iframe_height_provider
+     * @param int $height Height in pixels
+     * @param bool $expected Whether it is accepted
+     */
+    public function test_is_valid_iframe_height(int $height, bool $expected): void {
+        $this->assertSame($expected, block_accredible_wallet::is_valid_iframe_height($height));
+    }
+
+    /**
+     * Iframe heights around the edges of the allowed range.
+     *
+     * @return array
+     */
+    public static function valid_iframe_height_provider(): array {
+        return [
+            'zero' => [0, false],
+            'just below the minimum' => [199, false],
+            'minimum' => [200, true],
+            'default' => [600, true],
+            'maximum' => [3000, true],
+            'just above the maximum' => [3001, false],
+        ];
+    }
+
+    /**
      * Test a user with no wallet gets an empty block rather than an error.
      */
     public function test_get_content_is_empty_when_user_has_no_wallet(): void {
