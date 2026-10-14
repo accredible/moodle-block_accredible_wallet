@@ -24,14 +24,26 @@
 
 namespace block_accredible_wallet\local;
 
+use block_accredible_wallet\event\api_request_failed;
+
 /**
  * API client class for wallet SSO.
+ *
+ * Constructing this class never throws: callers get a wallet_link describing the
+ * outcome, including the "not configured" case, so a misconfigured site cannot
+ * break page rendering.
  *
  * @package    block_accredible_wallet
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client {
+    /** @var int Seconds to wait for the connection to be established. */
+    const CONNECT_TIMEOUT = 5;
+
+    /** @var int Seconds to wait for the whole request. */
+    const REQUEST_TIMEOUT = 10;
+
     /** @var string API base URL */
     private $apibase;
 
@@ -68,13 +80,17 @@ class api_client {
             }
         }
 
-        // Validate that we have required configuration.
-        if (empty($apikey) || empty($apibase)) {
-            throw new \moodle_exception('missingconfig', 'block_accredible_wallet');
-        }
+        $this->apibase = empty($apibase) ? '' : rtrim($apibase, '/');
+        $this->apikey = empty($apikey) ? '' : $apikey;
+    }
 
-        $this->apibase = rtrim($apibase, '/');
-        $this->apikey = $apikey;
+    /**
+     * Whether usable API credentials were resolved.
+     *
+     * @return bool
+     */
+    public function is_configured() {
+        return !empty($this->apikey) && !empty($this->apibase);
     }
 
     /**
@@ -82,41 +98,189 @@ class api_client {
      *
      * @param string $email User email address
      * @param bool $embed Whether to embed the wallet
-     * @return stdClass Response object with 'url' property
-     * @throws moodle_exception
+     * @return wallet_link Outcome of the resolution
      */
     public function get_wallet_url($email, $embed = true) {
+        if (!$this->is_configured()) {
+            return wallet_link::not_configured('no api key or endpoint resolved');
+        }
+
+        if (empty($email)) {
+            return wallet_link::no_wallet('no email for this user');
+        }
+
         $url = "{$this->apibase}/sso/generate_link";
 
         $payload = json_encode([
-            'recipient_email' => $email,
+            // Lowercased because recipient lookup is case sensitive, and a mixed-case
+            // Moodle email would otherwise look like "no wallet".
+            'recipient_email' => strtolower($email),
             'wallet_view' => true,
             'embed' => $embed,
         ]);
 
-        $curl = new \curl();
+        $curl = $this->create_curl();
         $curl->setHeader([
             "Authorization: Token {$this->apikey}",
             "Content-Type: application/json",
             "Accredible-Integration: Moodle",
         ]);
+        $curl->setopt([
+            'CURLOPT_CONNECTTIMEOUT' => self::CONNECT_TIMEOUT,
+            'CURLOPT_TIMEOUT' => self::REQUEST_TIMEOUT,
+        ]);
 
+        $starttime = microtime(true);
         $response = $curl->post($url, $payload);
+        $latencyms = (int)round((microtime(true) - $starttime) * 1000);
 
         if ($curl->get_errno() !== 0) {
-            throw new \moodle_exception('error', 'block_accredible_wallet', '', $curl->error);
+            return $this->fail($url, 0, 'transport error: ' . $curl->error, $latencyms);
         }
 
+        $info = $curl->get_info();
+        $httpcode = isset($info['http_code']) ? (int)$info['http_code'] : 0;
+
+        return $this->classify_response($httpcode, $response, $url, $latencyms);
+    }
+
+    /**
+     * Turn an HTTP status and body into an outcome.
+     *
+     * A 404, or a success with no link, means the email has no wallet - a normal
+     * state, so it is not logged as a request failure. Anything else that is not a
+     * success is an operator problem: it is reported as unavailable and logged.
+     *
+     * A zero status means curl reported no code (transport errors are already
+     * handled by the caller), so fall through and judge the body instead.
+     *
+     * @param int $httpcode HTTP status code
+     * @param string $response Raw response body
+     * @param string $url The endpoint that was called
+     * @param int|null $latencyms How long the request took, in milliseconds
+     * @return wallet_link
+     */
+    protected function classify_response($httpcode, $response, $url = '', $latencyms = null) {
         $decoded = json_decode($response);
+        $isjson = json_last_error() === JSON_ERROR_NONE && is_object($decoded);
+
+        if ($httpcode === 404) {
+            $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
+            return wallet_link::no_wallet($message === null ? 'http 404' : $message);
+        }
+
+        if ($httpcode !== 0 && ($httpcode < 200 || $httpcode > 299)) {
+            $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
+            return $this->fail($url, $httpcode, $message === null ? "HTTP {$httpcode}" : $message, $latencyms);
+        }
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \moodle_exception('error', 'block_accredible_wallet', '', 'Invalid JSON response');
+            return $this->fail($url, $httpcode, 'invalid json response', $latencyms);
         }
 
         if (empty($decoded) || !is_object($decoded)) {
-            throw new \moodle_exception('error', 'block_accredible_wallet', '', 'Invalid response format');
+            return $this->fail($url, $httpcode, 'unexpected response format', $latencyms);
         }
 
-        return $decoded;
+        if (empty($decoded->link)) {
+            // A success body with no link: the email has no wallet.
+            $message = self::normalize_error($decoded, 400);
+            return wallet_link::no_wallet($message === null ? 'no link in response' : $message);
+        }
+
+        return wallet_link::ok($decoded->link);
+    }
+
+    /**
+     * Turn an error response body into a message, or null if it carries none.
+     *
+     * Covers each error body shape the Accredible API is known to return.
+     *
+     * @param \stdClass $response Decoded API response
+     * @param int $httpcode HTTP status code
+     * @return string|null
+     */
+    public static function normalize_error($response, $httpcode) {
+        if (empty($response) || !is_object($response)) {
+            return null;
+        }
+
+        // Shape: a success flag with a data message (HTTP 401, 404).
+        if (isset($response->success) && $response->success === false && isset($response->data)) {
+            return (string)$response->data;
+        }
+
+        // Shape: a single error string under "error" (e.g. the SSO endpoints).
+        if (isset($response->error) && is_string($response->error)) {
+            return $response->error;
+        }
+
+        // Shape: errors as a single string (HTTP 403).
+        if (isset($response->errors) && is_string($response->errors)) {
+            return $response->errors;
+        }
+
+        // Shape: errors as a field-keyed object of messages (HTTP 422 validation).
+        if (isset($response->errors) && is_object($response->errors)) {
+            $parts = [];
+            foreach ($response->errors as $field => $messages) {
+                $parts[] = is_array($messages) ? "{$field}: " . implode(', ', $messages) : "{$field}: {$messages}";
+            }
+            if ($parts) {
+                return implode('; ', $parts);
+            }
+        }
+
+        // Shape: errors as a plain list of messages.
+        if (isset($response->errors) && is_array($response->errors)) {
+            return implode('; ', $response->errors);
+        }
+
+        // Shape: code, message and status fields (HTTP 400).
+        if (isset($response->message)) {
+            return (string)$response->message;
+        }
+
+        return null;
+    }
+
+    /**
+     * Record a failed request and describe it as unavailable.
+     *
+     * Logging lives here rather than in the block so the endpoint, status and
+     * timing are known at the point of failure.
+     *
+     * @param string $url The endpoint that was called
+     * @param int $httpcode HTTP status code, 0 when curl reported none
+     * @param string $detail What went wrong
+     * @param int|null $latencyms How long the request took, in milliseconds
+     * @return wallet_link
+     */
+    protected function fail($url, $httpcode, $detail, $latencyms = null) {
+        global $USER;
+
+        api_request_failed::create([
+            'context' => \context_system::instance(),
+            'relateduserid' => empty($USER->id) ? null : $USER->id,
+            'other' => [
+                'endpoint' => $url,
+                'http_status' => $httpcode ?: null,
+                'error' => $detail,
+                'latencyms' => $latencyms,
+            ],
+        ])->trigger();
+
+        return wallet_link::unavailable($detail);
+    }
+
+    /**
+     * Build the curl instance used for API calls.
+     *
+     * Overridable so tests can substitute a stub.
+     *
+     * @return \curl
+     */
+    protected function create_curl() {
+        return new \curl();
     }
 }

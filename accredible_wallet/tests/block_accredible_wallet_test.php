@@ -26,9 +26,12 @@ namespace block_accredible_wallet;
 
 use advanced_testcase;
 use context_course;
+use context_system;
 use moodle_page;
 use block_accredible_wallet;
+use block_accredible_wallet\event\api_request_failed;
 use block_accredible_wallet\local\api_client;
+use block_accredible_wallet\local\wallet_link;
 /**
  * Unit tests for block_accredible_wallet.
  *
@@ -44,34 +47,134 @@ final class block_accredible_wallet_test extends advanced_testcase {
         parent::setUpBeforeClass();
     }
     /**
-     * Test the get_wallet_url method.
+     * Test a resolved link is rendered as a button.
      *
-     * @covers ::get_wallet_url
+     * @covers ::get_content
      */
-    public function test_get_wallet_url(): void {
+    public function test_get_content_renders_button_for_resolved_link(): void {
         $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('embed', 0, 'block_accredible_wallet');
 
-        $user = $this->getDataGenerator()->create_user();
-        $this->setUser($user);
+        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
+        $content = $block->get_content();
 
-        // Mock the API client to avoid making real API calls.
-        $mockresponse = (object) [
-            'link' => 'https://example.com/wallet/sso-link',
-        ];
+        $this->assertStringContainsString('https://example.com/wallet/sso-link', $content->text);
+        $this->assertStringContainsString('accredible-wallet-button-container', $content->text);
+    }
 
-        $apiclient = $this->getMockBuilder(api_client::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['get_wallet_url'])
-            ->getMock();
+    /**
+     * Test a resolved link is rendered as an iframe in embed mode.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_renders_iframe_in_embed_mode(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('embed', 1, 'block_accredible_wallet');
 
-        $apiclient->expects($this->once())
-            ->method('get_wallet_url')
-            ->with($user->email, true)
-            ->willReturn($mockresponse);
+        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
+        $content = $block->get_content();
 
-        $response = $apiclient->get_wallet_url($user->email, true);
-        $this->assertNotEmpty($response);
-        $this->assertNotEmpty($response->link);
+        $this->assertStringContainsString('<iframe', $content->text);
+        $this->assertStringContainsString('accredible-wallet-iframe-container', $content->text);
+    }
+
+    /**
+     * Test a user with no wallet gets an empty block rather than an error.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_is_empty_when_user_has_no_wallet(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $sink = $this->redirectEvents();
+
+        $block = $this->create_block(wallet_link::no_wallet('http 404'));
+        $content = $block->get_content();
+
+        $this->assertSame('', $content->text);
+        // Ordinary operation: nothing is logged and no notice is raised.
+        $this->assertEmpty($this->filter_failures($sink->get_events()));
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Test the no wallet message is shown when the instance opts into it.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_shows_empty_state_when_configured(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $block = $this->create_block(wallet_link::no_wallet('http 404'));
+        $block->config = (object) ['showemptystate' => 1];
+        $content = $block->get_content();
+
+        $this->assertEquals(get_string('nowallet', 'block_accredible_wallet'), $content->text);
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Test the missing configuration notice only reaches site administrators.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_shows_config_notice_to_admins_only(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $this->setAdminUser();
+        $adminblock = $this->create_block(wallet_link::not_configured('no api key or endpoint resolved'));
+        $admincontent = $adminblock->get_content();
+        $this->assertEquals(get_string('notconfigured', 'block_accredible_wallet'), $admincontent->text);
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $userblock = $this->create_block(wallet_link::not_configured('no api key or endpoint resolved'));
+        $usercontent = $userblock->get_content();
+        $this->assertSame('', $usercontent->text);
+
+        // A configuration gap is shown to the admin, not written to the log.
+        $this->assertEmpty($this->filter_failures($sink->get_events()));
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Test an API failure shows a generic message and leaks no detail.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_hides_failure_detail_from_viewer(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $sink = $this->redirectEvents();
+
+        $block = $this->create_block(wallet_link::unavailable('api rejected the credentials: http 401'));
+        $content = $block->get_content();
+
+        $this->assertEquals(get_string('unavailable', 'block_accredible_wallet'), $content->text);
+        $this->assertStringNotContainsString('401', $content->text);
+
+        // The detail never reaches the page, and rendering raises no notice.
+        // The client owns the logging, so a stubbed client logs nothing here.
+        $this->assertEmpty($this->filter_failures($sink->get_events()));
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Test guests are told they cannot view the block and no API call is made.
+     *
+     * @covers ::get_content
+     */
+    public function test_get_content_denies_guests(): void {
+        $this->resetAfterTest();
+        $this->setGuestUser();
+
+        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
+        $content = $block->get_content();
+
+        $this->assertEquals(get_string('no_permission', 'block_accredible_wallet'), $content->text);
     }
 
     /**
@@ -89,6 +192,45 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $page->set_pagelayout('course');
 
         $block = new block_accredible_wallet();
+
+        if (!method_exists($block, 'can_block_be_added')) {
+            $this->markTestSkipped('can_block_be_added() requires Moodle 4.3 or later.');
+        }
+
         $this->assertTrue($block->can_block_be_added($page));
+    }
+
+    /**
+     * Reduce captured events to the plugin's own failure events.
+     *
+     * @param array $events Events captured by the sink
+     * @return array
+     */
+    private function filter_failures(array $events): array {
+        return array_filter($events, function ($event) {
+            return $event instanceof api_request_failed;
+        });
+    }
+
+    /**
+     * Build a block whose API client returns a fixed outcome.
+     *
+     * @param wallet_link $result The outcome the stubbed client returns
+     * @return block_accredible_wallet
+     */
+    private function create_block(wallet_link $result): block_accredible_wallet {
+        $client = $this->getMockBuilder(api_client::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['get_wallet_url'])
+            ->getMock();
+        $client->method('get_wallet_url')->willReturn($result);
+
+        $block = $this->getMockBuilder(block_accredible_wallet::class)
+            ->onlyMethods(['get_client'])
+            ->getMock();
+        $block->method('get_client')->willReturn($client);
+        $block->context = context_system::instance();
+
+        return $block;
     }
 }

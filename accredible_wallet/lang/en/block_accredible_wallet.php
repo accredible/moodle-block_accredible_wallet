@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['accredible_wallet:addinstance'] = 'Add a new Accredible Wallet block';
+$string['accredible_wallet:myaddinstance'] = 'Add a new Accredible Wallet block to the Dashboard';
 $string['accredible_wallet:view'] = 'View Accredible Wallet block';
 $string['apikey'] = 'API Key';
 $string['apikey_desc'] = 'API key for wallet access. Leave blank to inherit from mod_accredible plugin if available.';
@@ -37,8 +39,14 @@ $string['embed'] = 'Embed Mode';
 $string['embed_desc'] = 'If enabled, the wallet will be displayed in an embedded iframe. If disabled, a "View Wallet" button will be shown instead.';
 $string['endpoint'] = 'API Endpoint';
 $string['endpoint_desc'] = 'API base endpoint URL. Leave blank to inherit from mod_accredible plugin if available.';
+$string['error'] = 'An error occurred while contacting Accredible.';
+$string['eventapirequestfailed'] = 'Accredible API request failed';
 $string['iframeheightinvalid'] = 'Iframe height must be a valid number';
-$string['missingconfig'] = 'Accredible Wallet API key or endpoint missing. Please configure this block or install the Accredible plugin.';
 $string['no_permission'] = 'You do not have permission to view this content.';
+$string['notconfigured'] = 'Accredible Wallet is not configured. Set an API key and endpoint in the block settings, or install and configure the Accredible activity plugin. This message is only shown to site administrators.';
+$string['nowallet'] = 'You do not have any credentials in your Accredible wallet yet.';
 $string['pluginname'] = 'Accredible Wallet';
+$string['showemptystate'] = 'Show a message when the user has no wallet';
+$string['showemptystate_help'] = 'By default the block is hidden for users who have no Accredible wallet. Enable this to show a short message instead.';
+$string['unavailable'] = 'The Accredible Wallet is temporarily unavailable. Please try again later.';
 $string['view_accredible_wallet'] = 'View Accredible Wallet';
