@@ -69,7 +69,7 @@ git archive --format=zip --prefix=accredible_wallet/ -o block_accredible_wallet.
 Either way works, with the site's developer debugging and `debugdisplay` on so that any notice is visible:
 
 - **Through the UI:** *Site administration → Plugins → Install plugins*, upload the ZIP, then follow the upgrade
-  prompts. This is the path the Moodle Plugins directory reviewers use.
+  prompts. This is the path Moodle Marketplace reviewers use.
 - **From the command line:** unzip into `blocks/` and run the upgrade:
 
   ```bash
@@ -110,7 +110,14 @@ Repeat on the oldest and newest supported Moodle versions, and on both PostgreSQ
 1. Add a section for the new version to `CHANGES.md`.
 2. In `version.php`, bump `$plugin->version` and set `$plugin->release` to the new version.
 3. Go through the [manual testing](#manual-testing) checklist on the final code.
-4. Merge into `main` and push a tag named after the release, for example `v1.0.0`.
+4. Update the date in the version's `CHANGES.md` heading to the day you tag, if it has changed.
+5. Merge into `main` and push a tag named after the release, for example `v1.0.0`.
+6. Submit the ZIP from the GitHub release to [Moodle Marketplace](https://marketplace.moodle.com).
 
 The tag starts `.github/workflows/release.yml`. It checks that the tag matches `$plugin->release`, builds
 the plugin ZIP and publishes a GitHub release with that version's section of `CHANGES.md` as the notes.
+
+The workflow does not submit anything to Moodle Marketplace, which replaced the Moodle Plugins directory in
+July 2026. That is a manual step: the first version registers the plugin and goes through Moodle's approval
+review, and each later version is added on the plugin's Marketplace page with the same ZIP and the version's
+`CHANGES.md` section as its release notes.

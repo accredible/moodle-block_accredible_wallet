@@ -10,12 +10,15 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 1. **User Authentication**: The block checks if the user is logged in and has a valid email address.
 
-2. **Configuration**: The plugin requires:
-   - API key: Your Accredible API key
-   - API endpoint: The base URL for the Accredible API (e.g., `https://api.accredible.com/v1`)
+2. **Configuration**: The plugin uses:
+   - API key: Your Accredible API key (optional, see below)
+   - API endpoint: The base URL for the Accredible API, for example `https://api.accredible.com/v1` (optional, see below)
    - Embed mode: Toggle between embedded iframe or button view
 
-3. **Fallback Configuration**: If the block settings are not configured, the plugin will automatically fall back to settings from the `mod_accredible` plugin (if installed).
+3. **Fallback Configuration**: The API key and the endpoint each fall back separately. A blank API key uses
+   the key from the `mod_accredible` plugin, and a blank endpoint uses the region (US or EU) set in
+   `mod_accredible`, or the US endpoint when no region is set. Both are read every time the block loads,
+   so changing the key or region in `mod_accredible` reaches the block straight away.
 
 4. **SSO Link Generation**: When a user views the block, it:
    - Calls the Accredible API to generate a single sign-on (SSO) link for the user's wallet
@@ -40,8 +43,11 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 1. Go to **Site administration → Plugins → Blocks → Accredible Wallet**
 2. Configure the following settings:
-   - **API key**: Your Accredible API key
-   - **API endpoint**: The Accredible API base URL
+   - **API key**: Your Accredible API key, available from the settings page of the
+     [Accredible dashboard](https://dashboard.accredible.com). Leave blank to use the key from `mod_accredible`.
+   - **API endpoint**: The Accredible API base URL, for example `https://api.accredible.com/v1`. Only `https`
+     URLs are accepted. Leave blank to use the region set in `mod_accredible`. If you set an endpoint but
+     leave the API key blank, the `mod_accredible` key is sent to this endpoint.
    - **Embed mode**: Enable to show wallet in iframe, disable for button view. The embedded wallet needs a wide
      area such as the Dashboard's main content. In narrow areas, like a course's block drawer, the wallet is
      cut off, so use the button there.
@@ -54,8 +60,9 @@ Each block instance can be customized individually:
 2. Click the **Configure block** icon (gear icon) on the block
 3. Configure the following per-instance settings:
    - **Custom block title**: Override the default block title for this instance (leave blank to use default)
-   - **Custom iframe height**: Set a custom height in pixels for the embedded iframe (default: 600px, only applies when embed mode is enabled)
+   - **Custom iframe height**: Set a custom height in pixels for the embedded iframe (default: 600px, between 200px and 3000px, only applies when embed mode is enabled)
    - **Custom button text**: Override the default button text (only applies when embed mode is disabled)
+   - **Show a message when the user has no wallet**: By default the block is hidden for users with no wallet. Enable this to show a short message instead
 
 ## Permissions
 
@@ -71,7 +78,7 @@ The block respects Moodle's capability system. Users need the `block/accredible_
 ## Features
 
 - Multiple block instances allowed
-- Per-instance customization (title, iframe height, button text)
+- Per-instance customization (title, iframe height, button text, no-wallet message)
 - Automatic fallback to `mod_accredible` plugin settings
 - Permission-based access control
 - Embedded or external wallet display options
