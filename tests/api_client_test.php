@@ -35,12 +35,11 @@ use block_accredible_wallet\local\wallet_link;
  * @package    block_accredible_wallet
  * @copyright  Accredible <dev@accredible.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_accredible_wallet\local\api_client
  */
 final class api_client_test extends advanced_testcase {
     /**
      * Test constructor with block configuration.
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_block_config(): void {
         $this->resetAfterTest();
@@ -64,8 +63,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with endpoint that has trailing slash.
-     *
-     * @covers ::__construct
      */
     public function test_constructor_removes_trailing_slash(): void {
         $this->resetAfterTest();
@@ -84,8 +81,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with mod_accredible fallback (non-EU).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_mod_accredible_fallback_non_eu(): void {
         global $CFG;
@@ -113,8 +108,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with mod_accredible fallback (EU).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_mod_accredible_fallback_eu(): void {
         global $CFG;
@@ -142,8 +135,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test constructor with partial mod_accredible fallback (only API key).
-     *
-     * @covers ::__construct
      */
     public function test_constructor_with_partial_mod_accredible_fallback(): void {
         global $CFG;
@@ -172,9 +163,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test the client reports itself unconfigured instead of throwing.
-     *
-     * @covers ::is_configured
-     * @covers ::get_wallet_url
      */
     public function test_not_configured_when_config_missing(): void {
         $this->resetAfterTest();
@@ -202,8 +190,6 @@ final class api_client_test extends advanced_testcase {
      *
      * The key is resolved on every request rather than copied, so rotating it in
      * mod_accredible reaches the block without touching the block's settings.
-     *
-     * @covers ::__construct
      */
     public function test_blank_key_follows_changed_mod_accredible_key(): void {
         global $CFG;
@@ -221,9 +207,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test the inherited key and endpoint follow mod_accredible, and default without it.
-     *
-     * @covers ::inherited_api_key
-     * @covers ::inherited_endpoint
      */
     public function test_inherited_settings(): void {
         global $CFG;
@@ -241,8 +224,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test get_wallet_url with successful response.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_success(): void {
         $this->resetAfterTest();
@@ -264,7 +245,6 @@ final class api_client_test extends advanced_testcase {
     /**
      * Test a link that is not a well-formed https URL is never rendered, and is logged.
      *
-     * @covers ::classify_response
      * @dataProvider unsafe_link_provider
      * @param mixed $link The link the API returned
      */
@@ -293,13 +273,18 @@ final class api_client_test extends advanced_testcase {
             'relative path' => ['/wallet/sso-link'],
             'protocol relative' => ['//example.com/wallet/sso-link'],
             'not a string' => [['https://example.com']],
+            'number' => [123],
+            'numeric string' => ['123'],
+            'no host' => ['https:///x'],
+            'scheme only' => ['https://'],
+            'credentials in the url' => ['https://user:pw@example.com/'],
+            'ftp scheme' => ['ftp://example.com/'],
+            'leading space' => [' https://example.com/wallet/sso-link'],
         ];
     }
 
     /**
      * Test is_safe_link accepts https URLs, including query strings.
-     *
-     * @covers ::is_safe_link
      */
     public function test_is_safe_link_accepts_https(): void {
         $this->assertTrue(api_client::is_safe_link('https://example.com/wallet/sso-link'));
@@ -308,8 +293,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a response without a link is reported as no wallet, not as an error.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_no_wallet_when_link_absent(): void {
         $this->resetAfterTest();
@@ -327,8 +310,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a user with no email address never reaches the API.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_no_wallet_without_email(): void {
         $this->resetAfterTest();
@@ -342,8 +323,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test get_wallet_url reports invalid JSON as unavailable.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_unavailable_on_invalid_json(): void {
         $this->resetAfterTest();
@@ -368,8 +347,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test get_wallet_url reports an empty response as unavailable.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_get_wallet_url_reports_unavailable_on_empty_response(): void {
         $this->resetAfterTest();
@@ -390,8 +367,6 @@ final class api_client_test extends advanced_testcase {
      *
      * This is the state that used to surface as a configuration error; a user
      * with no wallet is ordinary operation, so nothing is logged.
-     *
-     * @covers ::classify_response
      */
     public function test_404_is_no_wallet_and_is_not_logged(): void {
         $this->resetAfterTest();
@@ -407,8 +382,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a server error is reported as unavailable and logged.
-     *
-     * @covers ::classify_response
      */
     public function test_server_error_is_unavailable_and_is_logged(): void {
         $this->resetAfterTest();
@@ -428,8 +401,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test rejected credentials are reported as unavailable, not as a missing wallet.
-     *
-     * @covers ::classify_response
      */
     public function test_rejected_credentials_are_unavailable(): void {
         $this->resetAfterTest();
@@ -446,8 +417,6 @@ final class api_client_test extends advanced_testcase {
      *
      * Core's curl sets no errno for a blocked host: it returns "The URL is blocked."
      * as the body and leaves the status at 0.
-     *
-     * @covers ::get_wallet_url
      */
     public function test_blocked_host_is_unavailable_and_is_logged(): void {
         global $CFG;
@@ -472,7 +441,6 @@ final class api_client_test extends advanced_testcase {
     /**
      * Test what get_wallet_url makes of each response curl can hand back.
      *
-     * @covers ::get_wallet_url
      * @dataProvider curl_outcome_provider
      * @param array $info What curl's get_info() returns
      * @param int $errno What curl's get_errno() returns
@@ -543,8 +511,6 @@ final class api_client_test extends advanced_testcase {
 
     /**
      * Test a long error message is capped before it is logged.
-     *
-     * @covers ::fail
      */
     public function test_failure_detail_is_capped(): void {
         $this->resetAfterTest();
@@ -559,7 +525,6 @@ final class api_client_test extends advanced_testcase {
     /**
      * Test the error shapes the API is known to return.
      *
-     * @covers ::normalize_error
      * @dataProvider error_shape_provider
      * @param string $body Raw response body
      * @param string $expected Expected message
