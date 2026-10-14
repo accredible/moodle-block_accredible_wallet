@@ -66,6 +66,8 @@ class api_client {
             $modconfig = get_config('mod_accredible');
 
             if (!empty($modconfig)) {
+                // The mod_accredible plugin keeps its API key and region in core config ($CFG), not
+                // in its plugin config. They are read here only as a fallback, never written.
                 $modconfig->accredibleapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
                 $modconfig->iseu = isset($CFG->is_eu) ? $CFG->is_eu : false;
             }
@@ -188,7 +190,30 @@ class api_client {
             return wallet_link::no_wallet($message === null ? 'no link in response' : $message);
         }
 
+        if (!self::is_safe_link($decoded->link)) {
+            // The link goes straight into an iframe src or a link href, so anything
+            // other than a well-formed https URL is treated as a fault, never rendered.
+            return $this->fail($url, $httpcode, 'link in response is not an https url', $latencyms);
+        }
+
         return wallet_link::ok($decoded->link);
+    }
+
+    /**
+     * Whether a link from the API is safe to render as an iframe src or link href.
+     *
+     * @param mixed $link The link the API returned
+     * @return bool True for a well-formed https URL with a host
+     */
+    public static function is_safe_link($link) {
+        if (!is_string($link) || clean_param($link, PARAM_URL) !== $link) {
+            return false;
+        }
+
+        $scheme = parse_url($link, PHP_URL_SCHEME);
+        $host = parse_url($link, PHP_URL_HOST);
+
+        return is_string($scheme) && strtolower($scheme) === 'https' && !empty($host);
     }
 
     /**

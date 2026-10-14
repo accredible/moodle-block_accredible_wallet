@@ -27,7 +27,9 @@ defined('MOODLE_INTERNAL') || die();
 if ($ADMIN->fulltree) {
     global $CFG;
 
-    // Determine default API key from mod_accredible if available.
+    // The mod_accredible plugin keeps its API key and region in core config ($CFG), not in its own
+    // plugin config, so that is the only place to read them. They are used read-only,
+    // as defaults for the fields below, and this plugin never writes to them.
     $defaultapikey = isset($CFG->accredible_api_key) ? $CFG->accredible_api_key : '';
 
     // Set default endpoint, use EU endpoint if mod_accredible is_eu is truthy.

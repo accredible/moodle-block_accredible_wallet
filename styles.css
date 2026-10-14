@@ -1,0 +1,9 @@
+.block_accredible_wallet .accredible-wallet-iframe-container iframe {
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+}
+
+.block_accredible_wallet .accredible-wallet-button-container {
+    text-align: center;
+}

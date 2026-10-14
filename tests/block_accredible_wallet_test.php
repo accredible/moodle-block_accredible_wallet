@@ -42,7 +42,6 @@ use block_accredible_wallet\local\wallet_link;
 final class block_accredible_wallet_test extends advanced_testcase {
     public static function setUpBeforeClass(): void {
         require_once(__DIR__ . '/../../moodleblock.class.php');
-        require_once(__DIR__ . '/../classes/local/api_client.php');
         require_once(__DIR__ . '/../block_accredible_wallet.php');
         parent::setUpBeforeClass();
     }
@@ -61,6 +60,7 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
         $this->assertStringContainsString('https://example.com/wallet/sso-link', $content->text);
         $this->assertStringContainsString('accredible-wallet-button-container', $content->text);
+        $this->assertStringNotContainsString('style=', $content->text);
     }
 
     /**
@@ -78,6 +78,44 @@ final class block_accredible_wallet_test extends advanced_testcase {
 
         $this->assertStringContainsString('<iframe', $content->text);
         $this->assertStringContainsString('accredible-wallet-iframe-container', $content->text);
+        $this->assertStringContainsString('style="height:600px;"', $content->text);
+    }
+
+    /**
+     * Test the iframe uses the instance height only when it is within range.
+     *
+     * @covers ::get_content
+     * @dataProvider iframe_height_provider
+     * @param mixed $configured The height saved on the instance
+     * @param int $expected The height rendered
+     */
+    public function test_get_content_clamps_iframe_height($configured, int $expected): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('embed', 1, 'block_accredible_wallet');
+
+        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
+        $block->config = (object) ['iframeheight' => $configured];
+        $content = $block->get_content();
+
+        $this->assertStringContainsString('style="height:' . $expected . 'px;"', $content->text);
+    }
+
+    /**
+     * Saved iframe heights and the height the block renders for each.
+     *
+     * @return array
+     */
+    public static function iframe_height_provider(): array {
+        return [
+            'within range' => [800, 800],
+            'lower bound' => [200, 200],
+            'upper bound' => [3000, 3000],
+            'too small' => [50, 600],
+            'negative' => [-100, 600],
+            'too large' => [10000, 600],
+            'not a number' => ['tall', 600],
+        ];
     }
 
     /**

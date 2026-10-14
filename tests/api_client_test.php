@@ -38,14 +38,6 @@ use block_accredible_wallet\local\wallet_link;
  */
 final class api_client_test extends advanced_testcase {
     /**
-     * Set up before class.
-     */
-    public static function setUpBeforeClass(): void {
-        require_once(__DIR__ . '/../classes/local/api_client.php');
-        parent::setUpBeforeClass();
-    }
-
-    /**
      * Test constructor with block configuration.
      *
      * @covers ::__construct
@@ -225,6 +217,51 @@ final class api_client_test extends advanced_testcase {
         $this->assertTrue($result->is_ok());
         $this->assertEquals(wallet_link::STATE_OK, $result->get_state());
         $this->assertEquals('https://example.com/wallet/sso-link', $result->get_link());
+    }
+
+    /**
+     * Test a link that is not a well-formed https URL is never rendered, and is logged.
+     *
+     * @covers ::classify_response
+     * @dataProvider unsafe_link_provider
+     * @param mixed $link The link the API returned
+     */
+    public function test_unsafe_link_is_unavailable_and_is_logged($link): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectEvents();
+
+        $result = $this->classify(200, json_encode(['link' => $link]));
+
+        $this->assertEquals(wallet_link::STATE_UNAVAILABLE, $result->get_state());
+        $this->assertEquals('', $result->get_link());
+        $this->assertCount(1, $sink->get_events());
+        $this->assertInstanceOf(api_request_failed::class, $sink->get_events()[0]);
+    }
+
+    /**
+     * Links the block must refuse to render.
+     *
+     * @return array
+     */
+    public static function unsafe_link_provider(): array {
+        return [
+            'plain http' => ['http://example.com/wallet/sso-link'],
+            'javascript scheme' => ['javascript:alert(1)'],
+            'data scheme' => ['data:text/html;base64,PHNjcmlwdD4='],
+            'relative path' => ['/wallet/sso-link'],
+            'protocol relative' => ['//example.com/wallet/sso-link'],
+            'not a string' => [['https://example.com']],
+        ];
+    }
+
+    /**
+     * Test is_safe_link accepts https URLs, including query strings.
+     *
+     * @covers ::is_safe_link
+     */
+    public function test_is_safe_link_accepts_https(): void {
+        $this->assertTrue(api_client::is_safe_link('https://example.com/wallet/sso-link'));
+        $this->assertTrue(api_client::is_safe_link('https://wallet.accredible.com/sso?token=abc&embed=true'));
     }
 
     /**
