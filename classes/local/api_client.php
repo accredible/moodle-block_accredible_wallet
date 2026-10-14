@@ -102,7 +102,7 @@ class api_client {
      * The endpoint used when the block's own setting is blank.
      *
      * Follows the region mod_accredible is configured for, which it also keeps in
-     * core config, and defaults to the US endpoint when it is not installed.
+     * core config, and defaults to the US endpoint when no region is set.
      *
      * @return string The API base URL
      */

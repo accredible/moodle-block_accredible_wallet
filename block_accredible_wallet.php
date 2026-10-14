@@ -85,8 +85,10 @@ class block_accredible_wallet extends block_base {
             return $this->content;
         }
 
-        // Nothing to show for guests, or for accounts we cannot identify to the API.
-        // This is not an error state, so the block stays silent and hides itself.
+        // Guests normally stop at the capability check above, because the guest role
+        // has the view capability prevented. These checks are a safety net for sites
+        // that grant it anyway, and for accounts we cannot identify to the API: the
+        // block shows nothing for them, since that is not an error state.
         if (!isloggedin() || isguestuser() || empty($USER->email)) {
             return $this->content;
         }
