@@ -44,6 +44,16 @@ class api_client {
     /** @var int Seconds to wait for the whole request. */
     const REQUEST_TIMEOUT = 10;
 
+    /**
+     * @var string What the endpoint setting accepts: blank, or an https URL with no whitespace.
+     *
+     * The API key is sent to this endpoint, so plain http is refused. Core only treats a
+     * setting's paramtype as a regex when it ends in "/", so there are no trailing
+     * modifiers: (?i:) makes the scheme case insensitive, and \z, unlike $, does not
+     * match before a final newline.
+     */
+    const ENDPOINT_PATTERN = '/^(?:(?i:https):\/\/\S+)?\z/';
+
     /** @var int Longest failure detail, in characters, that is logged. */
     const DETAIL_MAX_LENGTH = 255;
 

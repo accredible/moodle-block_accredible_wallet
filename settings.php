@@ -47,7 +47,7 @@ if ($ADMIN->fulltree) {
         $inheritedkey = api_client::inherited_api_key();
         $apikeyhint = $inheritedkey === ''
             ? get_string('apikey_inherited_none', 'block_accredible_wallet')
-            : get_string('apikey_inherited', 'block_accredible_wallet', substr($inheritedkey, -4));
+            : get_string('apikey_inherited', 'block_accredible_wallet', s(substr($inheritedkey, -4)));
     }
 
     // A secret, so it is masked like a password, with a toggle to reveal it.
@@ -60,7 +60,7 @@ if ($ADMIN->fulltree) {
 
     $endpointhint = '';
     if (empty(get_config('block_accredible_wallet', 'endpoint'))) {
-        $endpointhint = get_string('endpoint_inherited', 'block_accredible_wallet', api_client::inherited_endpoint());
+        $endpointhint = get_string('endpoint_inherited', 'block_accredible_wallet', s(api_client::inherited_endpoint()));
     }
 
     $settings->add(new admin_setting_configtext(
@@ -68,7 +68,7 @@ if ($ADMIN->fulltree) {
         get_string('endpoint', 'block_accredible_wallet'),
         $describe(get_string('endpoint_desc', 'block_accredible_wallet'), $endpointhint),
         '',
-        PARAM_URL
+        api_client::ENDPOINT_PATTERN
     ));
 
     $settings->add(new admin_setting_configcheckbox(

@@ -223,6 +223,41 @@ final class api_client_test extends advanced_testcase {
     }
 
     /**
+     * Test the endpoint setting only accepts blank or an https URL.
+     *
+     * @dataProvider endpoint_setting_provider
+     * @param string $value The value an admin enters
+     * @param bool $accepted Whether the setting saves it
+     */
+    public function test_endpoint_setting_only_accepts_https(string $value, bool $accepted): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+
+        $setting = new \admin_setting_configtext('block_accredible_wallet/endpoint', '', '', '', api_client::ENDPOINT_PATTERN);
+
+        $this->assertSame($accepted, $setting->validate($value) === true);
+    }
+
+    /**
+     * Endpoint values and whether the setting accepts each.
+     *
+     * @return array
+     */
+    public static function endpoint_setting_provider(): array {
+        return [
+            'blank' => ['', true],
+            'https' => ['https://api.accredible.com/v1', true],
+            'uppercase scheme' => ['HTTPS://api.accredible.com/v1', true],
+            'plain http' => ['http://api.accredible.com/v1', false],
+            'no scheme' => ['api.accredible.com/v1', false],
+            'scheme only' => ['https://', false],
+            'contains a space' => ['https://api.accredible.com/v1 extra', false],
+            'trailing newline' => ["https://api.accredible.com/v1\n", false],
+            'leading space' => [' https://api.accredible.com/v1', false],
+        ];
+    }
+
+    /**
      * Test get_wallet_url with successful response.
      */
     public function test_get_wallet_url_success(): void {
