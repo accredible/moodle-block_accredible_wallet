@@ -11,9 +11,9 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 1. **User Authentication**: The block checks if the user is logged in and has a valid email address.
 
 2. **Configuration**: The plugin requires:
-   - API Key: Your Accredible API key
-   - API Endpoint: The base URL for the Accredible API (e.g., `https://api.accredible.com`)
-   - Embed Mode: Toggle between embedded iframe or button view
+   - API key: Your Accredible API key
+   - API endpoint: The base URL for the Accredible API (e.g., `https://api.accredible.com/v1`)
+   - Embed mode: Toggle between embedded iframe or button view
 
 3. **Fallback Configuration**: If the block settings are not configured, the plugin will automatically fall back to settings from the `mod_accredible` plugin (if installed).
 
@@ -40,9 +40,9 @@ This plugin adds a block to Moodle that integrates with the Accredible API to pr
 
 1. Go to **Site administration → Plugins → Blocks → Accredible Wallet**
 2. Configure the following settings:
-   - **API Key**: Your Accredible API key
-   - **API Endpoint**: The Accredible API base URL
-   - **Embed Mode**: Enable to show wallet in iframe, disable for button view
+   - **API key**: Your Accredible API key
+   - **API endpoint**: The Accredible API base URL
+   - **Embed mode**: Enable to show wallet in iframe, disable for button view
 
 ### Instance-Specific Configuration
 
