@@ -32,6 +32,7 @@ use block_accredible_wallet;
 use block_accredible_wallet\event\api_request_failed;
 use block_accredible_wallet\local\api_client;
 use block_accredible_wallet\local\wallet_link;
+
 /**
  * Unit tests for block_accredible_wallet.
  *
