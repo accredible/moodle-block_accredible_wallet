@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Accredible account or credential questions
+    url: https://help.accredible.com/
+    about: For questions about your Accredible account, API keys or the credentials themselves, contact Accredible support.
+  - name: Report a security issue
+    url: https://github.com/accredible/moodle-block_accredible_wallet/security/advisories/new
+    about: Please report security issues privately here, not as a public issue.

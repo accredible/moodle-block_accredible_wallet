@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a change or new feature for the block
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to achieve and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How could the block help?
+      description: Optional. Describe the change you have in mind.

@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in the block doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please remove API keys, learner names and email addresses from anything you paste below. This issue is public.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Site administration → Plugins → Plugins overview → Accredible Wallet
+      placeholder: 1.0.0 (2026101400)
+    validations:
+      required: true
+  - type: input
+    id: moodle-version
+    attributes:
+      label: Moodle version
+      placeholder: 4.5.1 (Build 20250113)
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+      placeholder: "8.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - PostgreSQL
+        - MySQL
+        - MariaDB
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: display-mode
+    attributes:
+      label: Display mode
+      description: Whether the wallet is embedded on the page or opened with a button
+      options:
+        - Embedded wallet
+        - Button
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add the block to a course page
+        2. Log in as a learner who has credentials
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected to happen
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug output
+      description: With debugging set to DEVELOPER, paste any messages shown on the page or in the PHP error log.
+      render: text
