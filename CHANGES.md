@@ -2,7 +2,7 @@
 
 All notable changes to the Accredible Wallet block are listed here.
 
-## 1.0.0 (2026-12-08)
+## 1.0.0 (2026-12-09)
 
 First stable release, for Moodle Marketplace.
 
