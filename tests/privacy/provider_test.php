@@ -32,6 +32,7 @@ use core_privacy\local\request\userlist;
 use core_privacy\tests\provider_testcase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(provider::class)]
 /**
  * Unit tests for the privacy provider.
  *
@@ -40,7 +41,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_accredible_wallet\privacy\provider
  */
-#[CoversClass(provider::class)]
 final class provider_test extends provider_testcase {
     /**
      * The provider implements every interface core requires of it.

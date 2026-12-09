@@ -31,6 +31,7 @@ use block_accredible_wallet\local\wallet_link;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(api_client::class)]
 /**
  * Unit tests for api_client.
  *
@@ -39,7 +40,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_accredible_wallet\local\api_client
  */
-#[CoversClass(api_client::class)]
 final class api_client_test extends advanced_testcase {
     /**
      * Test constructor with block configuration.

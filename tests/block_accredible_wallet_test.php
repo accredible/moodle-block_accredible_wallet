@@ -35,6 +35,7 @@ use block_accredible_wallet\local\wallet_link;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(block_accredible_wallet::class)]
 /**
  * Unit tests for block_accredible_wallet.
  *
@@ -43,7 +44,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_accredible_wallet
  */
-#[CoversClass(block_accredible_wallet::class)]
 final class block_accredible_wallet_test extends advanced_testcase {
     public static function setUpBeforeClass(): void {
         require_once(__DIR__ . '/../../moodleblock.class.php');
@@ -261,8 +261,8 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $this->resetAfterTest();
 
         $user = $this->getDataGenerator()->create_user();
-        assign_capability('block/accredible_wallet:view', CAP_PROHIBIT, $CFG->defaultuserroleid,
-            context_system::instance()->id, true);
+        $systemcontextid = context_system::instance()->id;
+        assign_capability('block/accredible_wallet:view', CAP_PROHIBIT, $CFG->defaultuserroleid, $systemcontextid, true);
         $this->setUser($user);
 
         $content = $this->create_block_with_client($this->client_never_called())->get_content();
