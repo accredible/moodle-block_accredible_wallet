@@ -25,6 +25,7 @@
 namespace block_accredible_wallet\event;
 
 use advanced_testcase;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Unit tests for the api_request_failed event.
@@ -34,6 +35,7 @@ use advanced_testcase;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_accredible_wallet\event\api_request_failed
  */
+#[CoversClass(api_request_failed::class)]
 final class api_request_failed_test extends advanced_testcase {
     /**
      * Test the event is a read at the "other" level with no object table.
