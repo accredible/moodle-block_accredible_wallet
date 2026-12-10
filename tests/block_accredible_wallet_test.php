@@ -247,8 +247,7 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $this->resetAfterTest();
         $this->setGuestUser();
 
-        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
-        $content = $block->get_content();
+        $content = $this->create_block_with_client($this->client_never_called())->get_content();
 
         $this->assertEquals(get_string('no_permission', 'block_accredible_wallet'), $content->text);
     }
