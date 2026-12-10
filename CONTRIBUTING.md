@@ -116,6 +116,18 @@ Repeat on the oldest and newest supported Moodle versions, and on both PostgreSQ
 
 The tag starts `.github/workflows/release.yml`. It checks that the tag matches `$plugin->release`, builds
 the plugin ZIP and publishes a GitHub release with that version's section of `CHANGES.md` as the notes.
+It refuses a tag that points at a commit not on `main`, so only merged code is released.
+
+Every pull request also runs the `release-check` CI job (`.github/scripts/release-check.sh`), which
+compares `version.php` with `main`, the last release:
+
+- `CHANGES.md` must have a `## <release>` section, with notes, for `$plugin->release`.
+- `$plugin->version` may stay the same, but never go down.
+- If `$plugin->release` changes, `$plugin->version` must go up, and the release can't be one that's
+  already tagged.
+
+So a pull request that bumps the release without its `CHANGES.md` section fails CI, rather than the tag
+failing to publish later. Run it locally with `.github/scripts/release-check.sh pr origin/main`.
 
 The workflow does not submit anything to Moodle Marketplace, which replaced the Moodle Plugins directory in
 July 2026. That is a manual step: the first version registers the plugin and goes through Moodle's approval

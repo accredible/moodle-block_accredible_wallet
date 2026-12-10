@@ -11,6 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  # The checks the release workflow runs on a tag, run here on every pull request against
+  # the last release (main), so a missing CHANGES.md section or a version that didn't go up
+  # fails the pull request instead of leaving a tag with no release.
+  release-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # main and the release tags are needed to compare against.
+          fetch-depth: 0
+
+      - name: Check version.php and CHANGES.md
+        run: .github/scripts/release-check.sh pr origin/main
+
   test:
     runs-on: ubuntu-24.04
 
