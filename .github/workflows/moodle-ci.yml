@@ -11,6 +11,25 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request into main is a release (CONTRIBUTING.md, "Releasing"). Check it against
+  # main, the last release, before merging it tags the release: branch name, a new release
+  # and version, and CHANGES.md notes. Skipped on pull requests into develop.
+  release-check:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # main and the release tags are needed to compare against.
+          fetch-depth: 0
+
+      - name: Check version.php and CHANGES.md
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/release-check.sh pr origin/main "$HEAD_REF"
+
   test:
     runs-on: ubuntu-24.04
 

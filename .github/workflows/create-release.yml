@@ -1,0 +1,99 @@
+name: Create release
+
+# When a release/* pull request is merged into main, tags main with the release in version.php,
+# publishes it (release.yml) and opens a pull request to bring main back into develop. Can also be
+# run by hand, for example after a hotfix merged into main.
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      skip_develop_merge:
+        description: 'Skip merging main back into develop'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    # Only a merged release pull request, not one closed without merging.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'release/'))
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      # The commit the release pull request merged, not main as it is when the job starts: if
+      # another release merged in between, main would hold that one instead. A manual run tags main.
+      - name: Check out the release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || 'main' }}
+          # The tags are needed to check the release isn't tagged yet.
+          fetch-depth: 0
+
+      # Fails if the release is already tagged or CHANGES.md has no notes for it. The script
+      # prints its error on stdout, so show it before failing rather than saving it as the tag.
+      - name: Work out the tag from version.php
+        id: tag
+        run: |
+          if ! tag=$(.github/scripts/release-check.sh next); then
+            echo "$tag"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      # A tag pushed with the workflow's token doesn't start other workflows, so the release
+      # job below calls release.yml itself.
+      - name: Tag main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+
+  # Brings the release (and any hotfix) back into develop, so the next release branch starts from
+  # what was released. develop's require-ci ruleset rejects a direct push from the workflow, so this
+  # opens a main → develop pull request. Its checks already ran on main's push. Runs alongside the
+  # release, so a failure here doesn't hold it up.
+  merge-into-develop:
+    needs: tag
+    if: github.event_name != 'workflow_dispatch' || !inputs.skip_develop_merge
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Open a main → develop pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          existing=$(gh pr list --base develop --head main --state open --json url --jq '.[0].url')
+          if [ -n "$existing" ]; then
+            echo "A main → develop pull request is already open, and now includes ${TAG}: ${existing}"
+            exit 0
+          fi
+          gh pr create --base develop --head main \
+            --title "Merge main (${TAG}) into develop" \
+            --body "Brings release ${TAG} back into \`develop\`, opened by the create-release workflow.
+
+          **Merge with \"Create a merge commit\"**, not squash or rebase, so \`develop\` gets \`main\`'s history and the next release branch merges cleanly into \`main\`." \
+            || { echo "::error::Couldn't open the main → develop pull request. Check 'Allow GitHub Actions to create and approve pull requests' is on in Settings → Actions, or open it by hand: ${GITHUB_SERVER_URL}/${GH_REPO}/compare/develop...main"; exit 1; }
