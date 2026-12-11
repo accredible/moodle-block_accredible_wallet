@@ -134,7 +134,9 @@ Merging the pull request starts `.github/workflows/create-release.yml`, which:
 - tags `main` with `v<release>`;
 - calls `.github/workflows/release.yml`, which builds the plugin ZIP and publishes a GitHub release with
   the version's `CHANGES.md` section as the notes;
-- merges `main` back into `develop`.
+- opens a pull request from `main` into `develop`, to bring the release back. Merge it with
+  **"Create a merge commit"**, not squash or rebase, so `develop` keeps `main`'s history and the next
+  release branch merges cleanly. Its checks already ran when the release merged into `main`.
 
 For a hotfix, branch `release/<version>` from `main` instead and follow the same steps. If a release needs
 redoing, both workflows can be run by hand from the Actions tab: `create-release.yml` tags the release

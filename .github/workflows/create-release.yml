@@ -60,24 +60,32 @@ jobs:
     with:
       tag: ${{ needs.tag.outputs.tag }}
 
-  # Brings the merge commit (and any hotfix) back into develop, so the next release branch starts
-  # from what was released. Runs alongside the release, so a failure here doesn't hold it up.
+  # Brings the release (and any hotfix) back into develop, so the next release branch starts from
+  # what was released. develop's require-ci ruleset rejects a direct push from the workflow, so this
+  # opens a main → develop pull request. Its checks already ran on main's push. Runs alongside the
+  # release, so a failure here doesn't hold it up.
   merge-into-develop:
     needs: tag
     if: github.event_name != 'workflow_dispatch' || !inputs.skip_develop_merge
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - name: Check out develop
-        uses: actions/checkout@v4
-        with:
-          ref: develop
-          fetch-depth: 0
-
-      - name: Merge main into develop
+      - name: Open a main → develop pull request
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git merge origin/main --no-ff -m "Merge main ($TAG) into develop"
-          git push origin develop
+          existing=$(gh pr list --base develop --head main --state open --json url --jq '.[0].url')
+          if [ -n "$existing" ]; then
+            echo "A main → develop pull request is already open, and now includes ${TAG}: ${existing}"
+            exit 0
+          fi
+          gh pr create --base develop --head main \
+            --title "Merge main (${TAG}) into develop" \
+            --body "Brings release ${TAG} back into \`develop\`, opened by the create-release workflow.
+
+          **Merge with \"Create a merge commit\"**, not squash or rebase, so \`develop\` gets \`main\`'s history and the next release branch merges cleanly into \`main\`." \
+            || { echo "::error::Couldn't open the main → develop pull request. Check 'Allow GitHub Actions to create and approve pull requests' is on in Settings → Actions, or open it by hand: ${GITHUB_SERVER_URL}/${GH_REPO}/compare/develop...main"; exit 1; }
