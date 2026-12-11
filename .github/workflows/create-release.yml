@@ -31,17 +31,25 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - name: Check out main
+      # The commit the release pull request merged, not main as it is when the job starts: if
+      # another release merged in between, main would hold that one instead. A manual run tags main.
+      - name: Check out the release commit
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.merge_commit_sha || 'main' }}
           # The tags are needed to check the release isn't tagged yet.
           fetch-depth: 0
 
-      # Fails if the release is already tagged or CHANGES.md has no notes for it.
+      # Fails if the release is already tagged or CHANGES.md has no notes for it. The script
+      # prints its error on stdout, so show it before failing rather than saving it as the tag.
       - name: Work out the tag from version.php
         id: tag
-        run: echo "tag=$(.github/scripts/release-check.sh next)" >> "$GITHUB_OUTPUT"
+        run: |
+          if ! tag=$(.github/scripts/release-check.sh next); then
+            echo "$tag"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       # A tag pushed with the workflow's token doesn't start other workflows, so the release
       # job below calls release.yml itself.
