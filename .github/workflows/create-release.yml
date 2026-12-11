@@ -1,8 +1,8 @@
 name: Create release
 
 # When a release/* pull request is merged into main, tags main with the release in version.php,
-# publishes it (release.yml) and merges main back into develop. Adapted from mod_accredible's
-# moodle-create-release.yml. Can also be run by hand, for example after a hotfix merged into main.
+# publishes it (release.yml) and opens a pull request to bring main back into develop. Can also be
+# run by hand, for example after a hotfix merged into main.
 on:
   pull_request:
     types:

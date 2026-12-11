@@ -107,8 +107,8 @@ Repeat on the oldest and newest supported Moodle versions, and on both PostgreSQ
 
 ## Releasing
 
-Releases go through a `release/<version>` branch and a pull request into `main`, the same flow as
-mod_accredible. Feature work keeps going into `develop`.
+Releases go through a `release/<version>` branch and a pull request into `main`. Feature work keeps
+going into `develop`.
 
 1. Branch `release/<version>` from `develop`, for example `release/1.0.1`.
 2. Add a section for the new version to `CHANGES.md`, headed `## <version> (YYYY-MM-DD)`.
