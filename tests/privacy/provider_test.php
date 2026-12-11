@@ -30,7 +30,9 @@ use core_privacy\local\metadata\collection;
 use core_privacy\local\metadata\types\external_location;
 use core_privacy\local\request\userlist;
 use core_privacy\tests\provider_testcase;
+use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(provider::class)]
 /**
  * Unit tests for the privacy provider.
  *

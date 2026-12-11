@@ -25,7 +25,9 @@
 namespace block_accredible_wallet\event;
 
 use advanced_testcase;
+use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(api_request_failed::class)]
 /**
  * Unit tests for the api_request_failed event.
  *

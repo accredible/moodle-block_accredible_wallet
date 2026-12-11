@@ -28,7 +28,10 @@ use advanced_testcase;
 use block_accredible_wallet\event\api_request_failed;
 use block_accredible_wallet\local\api_client;
 use block_accredible_wallet\local\wallet_link;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(api_client::class)]
 /**
  * Unit tests for api_client.
  *
@@ -229,6 +232,7 @@ final class api_client_test extends advanced_testcase {
      * @param string $value The value an admin enters
      * @param bool $accepted Whether the setting saves it
      */
+    #[DataProvider('endpoint_setting_provider')]
     public function test_endpoint_setting_only_accepts_https(string $value, bool $accepted): void {
         global $CFG;
         require_once($CFG->libdir . '/adminlib.php');
@@ -283,6 +287,7 @@ final class api_client_test extends advanced_testcase {
      * @dataProvider unsafe_link_provider
      * @param mixed $link The link the API returned
      */
+    #[DataProvider('unsafe_link_provider')]
     public function test_unsafe_link_is_unavailable_and_is_logged($link): void {
         $this->resetAfterTest();
         $sink = $this->redirectEvents();
@@ -486,6 +491,7 @@ final class api_client_test extends advanced_testcase {
      * @param string $detail Expected detail
      * @param bool $logged Whether a failure event is expected
      */
+    #[DataProvider('curl_outcome_provider')]
     public function test_get_wallet_url_classifies_curl_outcomes(
         array $info,
         int $errno,
@@ -565,6 +571,7 @@ final class api_client_test extends advanced_testcase {
      * @param string $body Raw response body
      * @param string $expected Expected message
      */
+    #[DataProvider('error_shape_provider')]
     public function test_normalize_error_shapes(string $body, string $expected): void {
         $this->assertEquals($expected, api_client::normalize_error(json_decode($body), 400));
     }
