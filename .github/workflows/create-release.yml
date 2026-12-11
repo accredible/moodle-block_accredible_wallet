@@ -67,6 +67,8 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}
+    secrets:
+      MOODLE_MARKETPLACE_TOKEN: ${{ secrets.MOODLE_MARKETPLACE_TOKEN }}
 
   # Brings the release (and any hotfix) back into develop, so the next release branch starts from
   # what was released. develop's require-ci ruleset rejects a direct push from the workflow, so this
