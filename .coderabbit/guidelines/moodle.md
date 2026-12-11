@@ -1,7 +1,6 @@
 # block_accredible_wallet review guidelines
 
 Rules for reviewing this plugin. Flag code that breaks them; don't restate them when it doesn't.
-Adapted from moodle-mod_accredible's guidelines.
 
 ## Sources
 
