@@ -32,7 +32,10 @@ use block_accredible_wallet;
 use block_accredible_wallet\event\api_request_failed;
 use block_accredible_wallet\local\api_client;
 use block_accredible_wallet\local\wallet_link;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(block_accredible_wallet::class)]
 /**
  * Unit tests for block_accredible_wallet.
  *
@@ -86,6 +89,7 @@ final class block_accredible_wallet_test extends advanced_testcase {
      * @param mixed $configured The height saved on the instance
      * @param int $expected The height rendered
      */
+    #[DataProvider('iframe_height_provider')]
     public function test_get_content_clamps_iframe_height($configured, int $expected): void {
         $this->resetAfterTest();
         $this->setUser($this->getDataGenerator()->create_user());
@@ -122,6 +126,7 @@ final class block_accredible_wallet_test extends advanced_testcase {
      * @param int $height Height in pixels
      * @param bool $expected Whether it is accepted
      */
+    #[DataProvider('valid_iframe_height_provider')]
     public function test_is_valid_iframe_height(int $height, bool $expected): void {
         $this->assertSame($expected, block_accredible_wallet::is_valid_iframe_height($height));
     }
@@ -242,10 +247,39 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $this->resetAfterTest();
         $this->setGuestUser();
 
-        $block = $this->create_block(wallet_link::ok('https://example.com/wallet/sso-link'));
-        $content = $block->get_content();
+        $content = $this->create_block_with_client($this->client_never_called())->get_content();
 
         $this->assertEquals(get_string('no_permission', 'block_accredible_wallet'), $content->text);
+    }
+
+    /**
+     * Test a logged-in user whose role lacks the view capability is told so, and no API call is made.
+     */
+    public function test_get_content_denies_users_without_the_view_capability(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        $systemcontextid = context_system::instance()->id;
+        assign_capability('block/accredible_wallet:view', CAP_PROHIBIT, $CFG->defaultuserroleid, $systemcontextid, true);
+        $this->setUser($user);
+
+        $content = $this->create_block_with_client($this->client_never_called())->get_content();
+
+        $this->assertEquals(get_string('no_permission', 'block_accredible_wallet'), $content->text);
+    }
+
+    /**
+     * Test a user with no email address gets an empty block, and no API call is made.
+     */
+    public function test_get_content_is_empty_for_a_user_without_email(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user(['email' => '']));
+
+        $content = $this->create_block_with_client($this->client_never_called())->get_content();
+
+        $this->assertSame('', $content->text);
+        $this->assertDebuggingNotCalled();
     }
 
     /**
@@ -291,6 +325,21 @@ final class block_accredible_wallet_test extends advanced_testcase {
         $client->method('get_wallet_url')->willReturn($result);
 
         return $this->create_block_with_client($client);
+    }
+
+    /**
+     * Build an API client that fails the test if the block asks it for a wallet link.
+     *
+     * @return api_client
+     */
+    private function client_never_called(): api_client {
+        $client = $this->getMockBuilder(api_client::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['get_wallet_url'])
+            ->getMock();
+        $client->expects($this->never())->method('get_wallet_url');
+
+        return $client;
     }
 
     /**

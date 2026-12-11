@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Merged with the org-wide config in accredible/coderabbit (security and NFR checks).
+# Settings in this file win.
+inheritance: true
+
+language: 'en-US'
+
+knowledge_base:
+  web_search:
+    enabled: true
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - '.coderabbit/guidelines/*.md'
+  jira:
+    usage: 'enabled'
+    project_keys:
+      - 'DGR'
+
+reviews:
+  profile: 'chill'
+  poem: false
+  high_level_summary: true
+  in_progress_fortune: false
+  review_progress: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: true
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    # CodeRabbit only reviews pull requests into the default branch (main) unless told
+    # otherwise. Feature work goes into develop, so review those too.
+    base_branches:
+      - 'main'
+      - 'develop'
+
+  path_instructions:
+    - path: '**/*.php'
+      instructions: |
+        Apply .coderabbit/guidelines/moodle.md. Missing capability checks, anything that could
+        leak the API key, and syntax or APIs newer than PHP 8.1 or Moodle 4.5 are the most
+        important to catch.
+    - path: 'db/**'
+      instructions: |
+        Apply the "Capabilities and versions" section of .coderabbit/guidelines/moodle.md.
+    - path: 'tests/**'
+      instructions: |
+        Apply the "Tests" section of .coderabbit/guidelines/moodle.md.
+    - path: '.github/**'
+      instructions: |
+        Apply the "Release workflows" section of .coderabbit/guidelines/moodle.md.
+
+  tools:
+    phpcs:
+      enabled: true
+    phpstan:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+
+chat:
+  auto_reply: true
