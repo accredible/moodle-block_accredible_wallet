@@ -6,4 +6,5 @@
 .gitattributes export-ignore
 .gitignore export-ignore
 .coderabbit.yaml export-ignore
+.coderabbit export-ignore
 CONTRIBUTING.md export-ignore
