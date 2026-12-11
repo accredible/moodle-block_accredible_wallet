@@ -11,10 +11,11 @@ permissions:
   contents: read
 
 jobs:
-  # The checks the release workflow runs on a tag, run here on every pull request against
-  # the last release (main), so a missing CHANGES.md section or a version that didn't go up
-  # fails the pull request instead of leaving a tag with no release.
+  # A pull request into main is a release (CONTRIBUTING.md, "Releasing"). Check it against
+  # main, the last release, before merging it tags the release: branch name, a new release
+  # and version, and CHANGES.md notes. Skipped on pull requests into develop.
   release-check:
+    if: github.base_ref == 'main'
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository code
@@ -25,7 +26,9 @@ jobs:
           fetch-depth: 0
 
       - name: Check version.php and CHANGES.md
-        run: .github/scripts/release-check.sh pr origin/main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/release-check.sh pr origin/main "$HEAD_REF"
 
   test:
     runs-on: ubuntu-24.04

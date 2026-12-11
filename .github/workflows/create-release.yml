@@ -1,0 +1,83 @@
+name: Create release
+
+# When a release/* pull request is merged into main, tags main with the release in version.php,
+# publishes it (release.yml) and merges main back into develop. Adapted from mod_accredible's
+# moodle-create-release.yml. Can also be run by hand, for example after a hotfix merged into main.
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      skip_develop_merge:
+        description: 'Skip merging main back into develop'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    # Only a merged release pull request, not one closed without merging.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'release/'))
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          # The tags are needed to check the release isn't tagged yet.
+          fetch-depth: 0
+
+      # Fails if the release is already tagged or CHANGES.md has no notes for it.
+      - name: Work out the tag from version.php
+        id: tag
+        run: echo "tag=$(.github/scripts/release-check.sh next)" >> "$GITHUB_OUTPUT"
+
+      # A tag pushed with the workflow's token doesn't start other workflows, so the release
+      # job below calls release.yml itself.
+      - name: Tag main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+
+  # Brings the merge commit (and any hotfix) back into develop, so the next release branch starts
+  # from what was released. Runs alongside the release, so a failure here doesn't hold it up.
+  merge-into-develop:
+    needs: tag
+    if: github.event_name != 'workflow_dispatch' || !inputs.skip_develop_merge
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Merge main into develop
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git merge origin/main --no-ff -m "Merge main ($TAG) into develop"
+          git push origin develop

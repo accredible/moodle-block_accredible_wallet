@@ -107,27 +107,39 @@ Repeat on the oldest and newest supported Moodle versions, and on both PostgreSQ
 
 ## Releasing
 
-1. Add a section for the new version to `CHANGES.md`.
-2. In `version.php`, bump `$plugin->version` and set `$plugin->release` to the new version.
-3. Go through the [manual testing](#manual-testing) checklist on the final code.
-4. Update the date in the version's `CHANGES.md` heading to the day you tag, if it has changed.
-5. Merge into `main` and push a tag named after the release, for example `v1.0.0`.
-6. Submit the ZIP from the GitHub release to [Moodle Marketplace](https://marketplace.moodle.com).
+Releases go through a `release/<version>` branch and a pull request into `main`, the same flow as
+mod_accredible. Feature work keeps going into `develop`.
 
-The tag starts `.github/workflows/release.yml`. It checks that the tag matches `$plugin->release`, builds
-the plugin ZIP and publishes a GitHub release with that version's section of `CHANGES.md` as the notes.
-It refuses a tag that points at a commit not on `main`, so only merged code is released.
+1. Branch `release/<version>` from `develop`, for example `release/1.0.1`.
+2. Add a section for the new version to `CHANGES.md`, headed `## <version> (YYYY-MM-DD)`.
+3. In `version.php`, bump `$plugin->version` and set `$plugin->release` to the new version.
+4. Go through the [manual testing](#manual-testing) checklist on the final code.
+5. Open a pull request into `main`. Before merging, update the date in the `CHANGES.md` heading to the
+   release day if it has changed.
+6. Merge it. Don't tag by hand: the merge does the rest.
+7. Submit the ZIP from the GitHub release to [Moodle Marketplace](https://marketplace.moodle.com).
 
-Every pull request also runs the `release-check` CI job (`.github/scripts/release-check.sh`), which
-compares `version.php` with `main`, the last release:
+On a pull request into `main`, the `release-check` CI job (`.github/scripts/release-check.sh`) compares
+`version.php` with `main`, the last release, and fails unless:
 
-- `CHANGES.md` must have a `## <release>` section, with notes, for `$plugin->release`.
-- `$plugin->version` may stay the same, but never go down.
-- If `$plugin->release` changes, `$plugin->version` must go up, and the release can't be one that's
-  already tagged.
+- the branch is `release/<release>`, named after `$plugin->release`;
+- `$plugin->release` changed, and isn't a release that's already tagged;
+- `$plugin->version` went up;
+- `CHANGES.md` has a `## <release>` section with notes.
 
-So a pull request that bumps the release without its `CHANGES.md` section fails CI, rather than the tag
-failing to publish later. Run it locally with `.github/scripts/release-check.sh pr origin/main`.
+Run it locally with `.github/scripts/release-check.sh pr origin/main release/<version>`.
+
+Merging the pull request starts `.github/workflows/create-release.yml`, which:
+
+- tags `main` with `v<release>`;
+- calls `.github/workflows/release.yml`, which builds the plugin ZIP and publishes a GitHub release with
+  the version's `CHANGES.md` section as the notes;
+- merges `main` back into `develop`.
+
+For a hotfix, branch `release/<version>` from `main` instead and follow the same steps. If a release needs
+redoing, both workflows can be run by hand from the Actions tab: `create-release.yml` tags the release
+in `version.php` on `main`, and `release.yml` publishes an existing tag. `release.yml` refuses a tag that
+doesn't match `version.php` or isn't on `main`.
 
 The workflow does not submit anything to Moodle Marketplace, which replaced the Moodle Plugins directory in
 July 2026. That is a manual step: the first version registers the plugin and goes through Moodle's approval

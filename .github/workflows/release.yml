@@ -1,10 +1,24 @@
 name: Release
 
 # Builds the installable plugin ZIP for a version tag and attaches it to a GitHub release.
+# create-release.yml calls this after it tags main. A tag pushed by hand also starts it, and it
+# can be run by hand for an existing tag.
 on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.0.1'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.0.1'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -12,27 +26,29 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Check out repository code
         uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
           # main is needed to check the tag is on it.
           fetch-depth: 0
 
       # The tag must name the release in version.php, so the ZIP and the plugin it installs
-      # always agree on their version, and CHANGES.md must have notes for it. CI runs the
-      # same script on every pull request, so these normally fail there first.
+      # always agree on their version, be on main, and CHANGES.md must have notes for it.
       - name: Check the tag matches version.php and CHANGES.md
-        run: .github/scripts/release-check.sh tag "${GITHUB_REF_NAME}"
+        run: .github/scripts/release-check.sh tag "$TAG"
 
       # Moodle expects a single top-level folder named after the plugin. git archive
       # leaves out everything marked export-ignore in .gitattributes.
       - name: Build the plugin ZIP
         run: |
           git archive --format=zip --prefix=accredible_wallet/ \
-            -o "block_accredible_wallet_${GITHUB_REF_NAME}.zip" "${GITHUB_REF_NAME}"
-          unzip -l "block_accredible_wallet_${GITHUB_REF_NAME}.zip"
+            -o "block_accredible_wallet_${TAG}.zip" "$TAG"
+          unzip -l "block_accredible_wallet_${TAG}.zip"
 
       # The release notes are this version's section of CHANGES.md.
       - name: Create the GitHub release
@@ -40,5 +56,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/release-check.sh notes notes.md
-          gh release create "${GITHUB_REF_NAME}" "block_accredible_wallet_${GITHUB_REF_NAME}.zip" \
-            --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+          gh release create "$TAG" "block_accredible_wallet_${TAG}.zip" \
+            --title "$TAG" --notes-file notes.md --verify-tag
