@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Merged with the org-wide config in accredible/coderabbit (security and NFR checks).
+# Settings in this file win.
+inheritance: true
+
+reviews:
+  auto_review:
+    enabled: true
+    drafts: false
+    # CodeRabbit only reviews pull requests into the default branch (main) unless told
+    # otherwise. Feature work goes into develop, so review those too.
+    base_branches:
+      - 'develop'
