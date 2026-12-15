@@ -58,6 +58,8 @@ case "$mode" in
         basefile=$(git show "${arg}:version.php") || fail "can't read version.php at ${arg}"
         baserelease=$(release_of <<< "$basefile")
         baseversion=$(version_of <<< "$basefile")
+        [ -n "$baserelease" ] || fail "version.php at ${arg} has no \$plugin->release"
+        [ -n "$baseversion" ] || fail "version.php at ${arg} has no \$plugin->version"
 
         if [ -n "$branch" ] && [ "$branch" != "release/${release}" ]; then
             fail "Pull requests into main come from release/<release>: this is ${branch}, but version.php's release is ${release}, so the branch should be release/${release}."

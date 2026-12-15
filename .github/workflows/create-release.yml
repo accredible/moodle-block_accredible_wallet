@@ -22,10 +22,12 @@ permissions:
 
 jobs:
   tag:
-    # Only a merged release pull request, not one closed without merging.
+    # Only a merged release pull request from this repository, not one closed without merging
+    # or one from a fork.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
        startsWith(github.event.pull_request.head.ref, 'release/'))
     runs-on: ubuntu-24.04
     outputs:
