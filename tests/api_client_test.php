@@ -573,7 +573,7 @@ final class api_client_test extends advanced_testcase {
      */
     #[DataProvider('error_shape_provider')]
     public function test_normalize_error_shapes(string $body, string $expected): void {
-        $this->assertEquals($expected, api_client::normalize_error(json_decode($body), 400));
+        $this->assertEquals($expected, api_client::normalize_error(json_decode($body)));
     }
 
     /**

@@ -192,28 +192,21 @@ class api_client {
      */
     protected function classify_response($httpcode, $response, $url = '', $latencyms = null) {
         $decoded = json_decode($response);
-        $isjson = json_last_error() === JSON_ERROR_NONE && is_object($decoded);
+        $invalidjson = json_last_error() !== JSON_ERROR_NONE;
 
         if ($httpcode < 200 || $httpcode > 299) {
-            $message = $isjson ? self::normalize_error($decoded, $httpcode) : null;
-            if ($httpcode === 404 && $message !== null) {
-                return wallet_link::no_wallet($message);
-            }
-            return $this->fail($url, $httpcode, $message === null ? "HTTP {$httpcode}" : $message, $latencyms);
+            $message = self::normalize_error($decoded);
+            return $this->classify_error($httpcode, $message, $url, $latencyms);
         }
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            return $this->fail($url, $httpcode, 'invalid json response', $latencyms);
-        }
-
-        if (empty($decoded) || !is_object($decoded)) {
-            return $this->fail($url, $httpcode, 'unexpected response format', $latencyms);
+        if (!is_object($decoded)) {
+            $detail = $invalidjson ? 'invalid json response' : 'unexpected response format';
+            return $this->fail($url, $httpcode, $detail, $latencyms);
         }
 
         if (empty($decoded->link)) {
             // A success body with no link: the email has no wallet.
-            $message = self::normalize_error($decoded, 400);
-            return wallet_link::no_wallet($message === null ? 'no link in response' : $message);
+            return wallet_link::no_wallet(self::normalize_error($decoded) ?? 'no link in response');
         }
 
         if (!self::is_safe_link($decoded->link)) {
@@ -223,6 +216,27 @@ class api_client {
         }
 
         return wallet_link::ok($decoded->link);
+    }
+
+    /**
+     * Turn a status that is not a success into an outcome.
+     *
+     * @param int $httpcode HTTP status code
+     * @param string|null $message The error message from the body, if it carried one
+     * @param string $url The endpoint that was called
+     * @param int|null $latencyms How long the request took, in milliseconds
+     * @return wallet_link
+     */
+    private function classify_error($httpcode, $message, $url, $latencyms) {
+        if ($message === null) {
+            return $this->fail($url, $httpcode, "HTTP {$httpcode}", $latencyms);
+        }
+
+        if ($httpcode === 404) {
+            return wallet_link::no_wallet($message);
+        }
+
+        return $this->fail($url, $httpcode, $message, $latencyms);
     }
 
     /**
@@ -252,11 +266,10 @@ class api_client {
      * still produces a message instead of an error.
      *
      * @param \stdClass $response Decoded API response
-     * @param int $httpcode HTTP status code
      * @return string|null
      */
-    public static function normalize_error($response, $httpcode) {
-        if (empty($response) || !is_object($response)) {
+    public static function normalize_error($response) {
+        if (!is_object($response)) {
             return null;
         }
 
@@ -270,28 +283,9 @@ class api_client {
             return $response->error;
         }
 
-        // Shape: errors as a single string (HTTP 403).
-        if (isset($response->errors) && is_string($response->errors)) {
-            return $response->errors;
-        }
-
-        // Shape: errors as a field-keyed object of messages (HTTP 422 validation).
-        if (isset($response->errors) && is_object($response->errors)) {
-            $parts = [];
-            foreach ($response->errors as $field => $messages) {
-                $text = is_array($messages)
-                    ? implode(', ', array_map([self::class, 'to_text'], $messages))
-                    : self::to_text($messages);
-                $parts[] = "{$field}: {$text}";
-            }
-            if ($parts) {
-                return implode('; ', $parts);
-            }
-        }
-
-        // Shape: errors as a plain list of messages.
-        if (isset($response->errors) && is_array($response->errors)) {
-            return implode('; ', array_map([self::class, 'to_text'], $response->errors));
+        $message = self::errors_to_text($response->errors ?? null);
+        if ($message !== null) {
+            return $message;
         }
 
         // Shape: code, message and status fields (HTTP 400).
@@ -300,6 +294,39 @@ class api_client {
         }
 
         return null;
+    }
+
+    /**
+     * Turn the "errors" field of an error body into a message, or null if it carries none.
+     *
+     * @param mixed $errors The "errors" field, or null when the body has none
+     * @return string|null
+     */
+    private static function errors_to_text($errors) {
+        // Shape: a single string (HTTP 403).
+        if (is_string($errors)) {
+            return $errors;
+        }
+
+        // Shape: a plain list of messages.
+        if (is_array($errors)) {
+            return implode('; ', array_map([self::class, 'to_text'], $errors));
+        }
+
+        // Shape: a field-keyed object of messages (HTTP 422 validation).
+        if (!is_object($errors)) {
+            return null;
+        }
+
+        $parts = [];
+        foreach ($errors as $field => $messages) {
+            $text = is_array($messages)
+                ? implode(', ', array_map([self::class, 'to_text'], $messages))
+                : self::to_text($messages);
+            $parts[] = "{$field}: {$text}";
+        }
+
+        return $parts ? implode('; ', $parts) : null;
     }
 
     /**
