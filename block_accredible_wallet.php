@@ -97,39 +97,47 @@ class block_accredible_wallet extends block_base {
         $embed = (bool)get_config('block_accredible_wallet', 'embed');
 
         $result = $this->resolve_wallet_link($USER->email, $embed);
+        $this->content->text = $this->render_result($result, $embed);
 
+        return $this->content;
+    }
+
+    /**
+     * Render the block text for the outcome of a wallet link request.
+     *
+     * @param wallet_link $result The outcome
+     * @param bool $embed Whether the wallet is rendered embedded
+     * @return string HTML, or an empty string when the block shows nothing
+     */
+    protected function render_result(wallet_link $result, $embed) {
         switch ($result->get_state()) {
             case wallet_link::STATE_OK:
-                $this->content->text = $embed
+                return $embed
                     ? $this->render_iframe($result->get_link())
                     : $this->render_button($result->get_link());
-                break;
 
             case wallet_link::STATE_NOT_CONFIGURED:
                 // Only the people who can fix it need to see this, and they see it
                 // in the block itself, so nothing is logged.
                 if (has_capability('moodle/site:config', context_system::instance())) {
-                    $this->content->text = get_string('notconfigured', 'block_accredible_wallet');
+                    return get_string('notconfigured', 'block_accredible_wallet');
                 }
-                break;
+                return '';
 
             case wallet_link::STATE_NO_WALLET:
                 // Expected for anyone without credentials - admins and teachers included.
                 // Render nothing unless the instance opted into an empty state message,
                 // and do not log: this is ordinary operation, not a fault.
                 if (!empty($this->config->showemptystate)) {
-                    $this->content->text = get_string('nowallet', 'block_accredible_wallet');
+                    return get_string('nowallet', 'block_accredible_wallet');
                 }
-                break;
+                return '';
 
             case wallet_link::STATE_UNAVAILABLE:
             default:
                 // The client has already logged the detail via api_request_failed.
-                $this->content->text = get_string('unavailable', 'block_accredible_wallet');
-                break;
+                return get_string('unavailable', 'block_accredible_wallet');
         }
-
-        return $this->content;
     }
 
     /**
