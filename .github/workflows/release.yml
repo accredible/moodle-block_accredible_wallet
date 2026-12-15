@@ -1,7 +1,7 @@
 name: Release
 
-# Builds the installable plugin ZIP for a version tag and attaches it to a GitHub release.
-# create-release.yml calls this after it tags main. A tag pushed by hand also starts it, and it
+# Builds the installable plugin ZIP for a version tag, attaches it to a GitHub release and
+# submits it to Moodle Marketplace. create-release.yml calls this after it tags main. A tag pushed by hand also starts it, and it
 # can be run by hand for an existing tag.
 on:
   push:
@@ -13,6 +13,9 @@ on:
         description: 'Release tag, for example v1.0.1'
         required: true
         type: string
+    secrets:
+      MOODLE_MARKETPLACE_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -50,11 +53,82 @@ jobs:
             -o "block_accredible_wallet_${TAG}.zip" "$TAG"
           unzip -l "block_accredible_wallet_${TAG}.zip"
 
-      # The release notes are this version's section of CHANGES.md.
+      # The release notes are this version's section of CHANGES.md. A manual re-run for a tag
+      # that already has a GitHub release leaves it as it is and goes on to the Marketplace.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/release-check.sh notes notes.md
-          gh release create "$TAG" "block_accredible_wallet_${TAG}.zip" \
-            --title "$TAG" --notes-file notes.md --verify-tag
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "GitHub release ${TAG} already exists; leaving it as it is."
+          else
+            gh release create "$TAG" "block_accredible_wallet_${TAG}.zip" \
+              --title "$TAG" --notes-file notes.md --verify-tag
+          fi
+
+      # The Marketplace job gets exactly what was published on GitHub.
+      - name: Keep the ZIP and notes for the Marketplace job
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            block_accredible_wallet_${{ env.TAG }}.zip
+            notes.md
+          retention-days: 7
+
+  # Adds the version to the plugin's Moodle Marketplace listing through the Marketplace API:
+  # https://moodledev.io/general/community/plugincontribution/moodlemarketplaceapi
+  # Runs after the GitHub release, so a Marketplace failure never stops that, and can be re-run
+  # on its own from the Actions tab.
+  marketplace:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Fetch the ZIP and notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Submit the version to Moodle Marketplace
+        env:
+          TOKEN: ${{ secrets.MOODLE_MARKETPLACE_TOKEN }}
+          ENDPOINT: https://marketplace.moodle.com/api/plugins/block_accredible_wallet/versions
+        run: |
+          # Until the repository has a token, upload by hand (CONTRIBUTING.md, "Releasing").
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::MOODLE_MARKETPLACE_TOKEN isn't set, so ${TAG} wasn't submitted to Moodle Marketplace. Upload block_accredible_wallet_${TAG}.zip from the GitHub release by hand."
+            echo "${TAG} was not submitted to Moodle Marketplace: no MOODLE_MARKETPLACE_TOKEN. Upload the ZIP from the GitHub release by hand." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # --form-string sends values as text; releaseNotes=<file sends the file's contents
+          # as text, keeping the line breaks.
+          status=$(curl --silent --show-error --request POST \
+            --header "Authorization: Bearer ${TOKEN}" \
+            --form "file=@block_accredible_wallet_${TAG}.zip" \
+            --form-string "vcsTag=${TAG}" \
+            --form-string "vcsBranch=main" \
+            --form-string "vcsRepositoryUrl=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --form "releaseNotes=<notes.md" \
+            --output response.json --write-out '%{http_code}' \
+            "$ENDPOINT")
+
+          echo "HTTP ${status}"
+          jq . response.json 2>/dev/null || cat response.json
+          if [ "$status" -ne 201 ]; then
+            echo "::error::Moodle Marketplace returned HTTP ${status} for ${TAG}. See the response above."
+            exit 1
+          fi
+
+          {
+            echo "## Submitted ${TAG} to Moodle Marketplace"
+            echo
+            echo "Version id \`$(jq -r '.id' response.json)\`, status \`$(jq -r '.status' response.json)\`."
+            echo "Moodle runs automated prechecks before the version goes live:"
+            echo "https://marketplace.moodle.com/plugins/block_accredible_wallet"
+          } >> "$GITHUB_STEP_SUMMARY"

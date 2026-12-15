@@ -116,8 +116,7 @@ going into `develop`.
 4. Go through the [manual testing](#manual-testing) checklist on the final code.
 5. Open a pull request into `main`. Before merging, update the date in the `CHANGES.md` heading to the
    release day if it has changed.
-6. Merge it. Don't tag by hand: the merge does the rest.
-7. Submit the ZIP from the GitHub release to [Moodle Marketplace](https://marketplace.moodle.com).
+6. Merge it. Don't tag by hand: the merge does the rest, including Moodle Marketplace.
 
 On a pull request into `main`, the `release-check` CI job (`.github/scripts/release-check.sh`) compares
 `version.php` with `main`, the last release, and fails unless:
@@ -132,8 +131,9 @@ Run it locally with `.github/scripts/release-check.sh pr origin/main release/<ve
 Merging the pull request starts `.github/workflows/create-release.yml`, which:
 
 - tags `main` with `v<release>`;
-- calls `.github/workflows/release.yml`, which builds the plugin ZIP and publishes a GitHub release with
-  the version's `CHANGES.md` section as the notes;
+- calls `.github/workflows/release.yml`, which builds the plugin ZIP, publishes a GitHub release with
+  the version's `CHANGES.md` section as the notes, then submits the same ZIP and notes to
+  [Moodle Marketplace](https://marketplace.moodle.com/plugins/block_accredible_wallet);
 - opens a pull request from `main` into `develop`, to bring the release back. Merge it with
   **"Create a merge commit"**, not squash or rebase, so `develop` keeps `main`'s history and the next
   release branch merges cleanly. Its checks already ran when the release merged into `main`.
@@ -143,7 +143,9 @@ redoing, both workflows can be run by hand from the Actions tab: `create-release
 in `version.php` on `main`, and `release.yml` publishes an existing tag. `release.yml` refuses a tag that
 doesn't match `version.php` or isn't on `main`.
 
-The workflow does not submit anything to Moodle Marketplace, which replaced the Moodle Plugins directory in
-July 2026. That is a manual step: the first version registers the plugin and goes through Moodle's approval
-review, and each later version is added on the plugin's Marketplace page with the same ZIP and the version's
-`CHANGES.md` section as its release notes.
+The Marketplace submission uses the [Marketplace API](https://moodledev.io/general/community/plugincontribution/moodlemarketplaceapi)
+with a token stored as the `MOODLE_MARKETPLACE_TOKEN` repository secret. Marketplace runs its automated
+prechecks before the version goes live. If the token isn't set, the job warns and skips the submission:
+upload the ZIP from the GitHub release on the plugin's Marketplace page by hand, with the version's
+`CHANGES.md` section as its release notes. A failed submission can be re-run on its own (the
+`marketplace` job), without touching the GitHub release.
