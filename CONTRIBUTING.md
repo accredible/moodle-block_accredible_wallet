@@ -51,6 +51,22 @@ To run a specific test method:
 bin/moodle-docker-compose exec webserver vendor/bin/phpunit --filter test_get_wallet_url blocks/accredible_wallet/tests/block_accredible_wallet_test.php
 ```
 
+### Code checks
+
+CI also runs moodle-plugin-ci's code checks. They all fail the job on any error or warning except
+PHPMD, which only reports. The PHPMD step stays non-blocking on purpose: its thresholds are
+guidance, and some of its warnings come from Moodle's own APIs.
+
+Fix new PHPMD warnings when the fix makes the code simpler. These ones are accepted:
+
+| Warning | Why it stays |
+|---|---|
+| `api_client` overall class complexity | Getting under the limit means splitting the class, for no gain in clarity. |
+| Boolean flag `$embed` on `api_client::get_wallet_url()` | It maps straight to the API's `embed` field. |
+| Short method name `wallet_link::ok()` | Named for its state, alongside `no_wallet()` and `unavailable()`. |
+| Unused parameters in `classes/privacy/provider.php` | The privacy interfaces require them, and the block stores no personal data. |
+| Too many (public) methods in the test classes | Each test is a public method. |
+
 ## Manual testing
 
 Before tagging a release, install the release ZIP on a clean site and check every state the block can be in.
